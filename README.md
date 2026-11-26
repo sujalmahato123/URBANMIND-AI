@@ -1,49 +1,101 @@
-# UrbanMind AI (frontend)
+<div align="center">
 
-React + Vite + TypeScript frontend for the UrbanMind AI urban-planning platform. Frontend only: all data is
-typed, deterministic, in-browser demo data labelled **Demo data · Simulated**. No backend, no model, no secrets.
+<img src="public/images/twin.jpg" alt="Kolkata skyline over the Nalban wetlands" width="100%" />
 
-## Run
+# UrbanMind AI
+
+**Urban planning intelligence for Kolkata.**
+Traffic, air, noise and vegetation in one console, on clearly labeled demo data.
+
+![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-000000?style=for-the-badge&logo=threedotjs&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
+
+`Demo data · Simulated` &nbsp;·&nbsp; `Frontend only` &nbsp;·&nbsp; `API-ready` &nbsp;·&nbsp; `Asia/Kolkata (IST)`
+
+</div>
+
+---
+
+## What it does
+
+| | Module | What you get |
+|---|---|---|
+| 🚦 | **Traffic Intelligence** | Corridor congestion index (0–100), hourly trend, speed, simulated 6-hour forecast |
+| 🌫️ | **Air Quality** | AQI (India NAQI), PM₂.₅ and PM₁₀ in µg/m³, latest reading, history and forecast |
+| 🔊 | **Noise Mapping** | dB(A) by area, day vs evening Leq against the area limit, illustrative prediction |
+| 🌳 | **Green Space** | Vegetation coverage, monthly NDVI, illustrative NDVI overlay on the map |
+
+One selected area is shared across the header selector, every list, every map marker and every chart, so they
+always agree. Time filters (12h / 24h / 48h, or 6M / 12M / 24M) change the series on screen.
+
+## Highlights
+
+- **Interactive 3D robot** on the landing page follows your cursor, walks to the module you pick, then glides to the corner and becomes the site assistant on scroll.
+- **Site assistant chat** answers questions about the website and reads out demo values for any Kolkata area. It is rule-based, not an AI model, and says so.
+- **Kolkata map** with a Traffic / Air / Noise / Green layer switch, a legend that follows the layer, and a location list that keeps working if map tiles fail.
+- **Honest data**: every analytics page is labeled `Demo data · Simulated`, forecasts are dashed, missing readings are explicit gaps, never zero.
+- **Light and dark** themes, a responsive layout from phone to desktop, and reduced-motion support.
+- **Backend-ready**: pages talk to a small async provider, so a real API can replace the demo data without touching the UI.
+
+## Quick start
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck + production build to dist/
-npm run preview
+npm run preview    # serve the production build
 ```
 
 Node 20+. Map tiles come from OpenStreetMap, so the map panels need internet access.
 
+## Deploy to Vercel
+
+1. Push this repo to GitHub.
+2. In Vercel choose **Add New → Project** and import the repo.
+3. Keep the defaults: framework **Vite**, build command `npm run build`, output directory `dist`.
+
+`vercel.json` rewrites every path to `index.html`, so direct links such as `/dashboard/air` work after a refresh.
+
 ## Scope
 
-UrbanMind AI is focused on Kolkata and has four workflows: traffic congestion prediction, air pollution
-forecasting, noise level prediction and satellite-based vegetation analysis. Everything shown is simulated:
-no live sensors, no trained model, no backend. Timestamps are shown in Asia/Kolkata (IST). The latest
-"observed" timestamp of the demo dataset is 27 Nov 2026 22:00 IST; the 6 hours after it are a simulated forecast.
+UrbanMind AI is focused on Kolkata. Everything shown is simulated: no live sensors, no trained model, no backend.
+Timestamps are shown in Asia/Kolkata (IST). The latest "observed" timestamp of the demo dataset is
+27 Nov 2026 22:00 IST; the 6 hours after it are a simulated forecast.
 
 ## Routes
 
 | Route | Page |
 |---|---|
-| `/` | Landing |
-| `/dashboard` | Overview: Kolkata map with Traffic / Air / Noise / Green layer switch, location list, selected-area summary |
-| `/dashboard/traffic` | Corridors, congestion index (0-100), hourly trend, 12h / 24h / 48h window |
-| `/dashboard/air` | Stations, AQI, PM2.5 / PM10 (µg/m³), observed + simulated forecast, 12h / 24h / 48h window |
-| `/dashboard/noise` | Areas, dB(A), day vs evening Leq, illustrative prediction, 12h / 24h / 48h window |
-| `/dashboard/green` | Areas, vegetation coverage, monthly NDVI (6M / 12M / 24M), illustrative NDVI overlay or coverage layer |
+| `/` | Landing: hero robot, modules, Kolkata sites, footer, assistant |
+| `/dashboard` | Overview: Kolkata map with layer switch, location list, selected-area summary |
+| `/dashboard/traffic` | Corridors, congestion index, hourly trend |
+| `/dashboard/air` | Stations, AQI, PM₂.₅ / PM₁₀, observed and simulated forecast |
+| `/dashboard/noise` | Areas, dB(A), day vs evening Leq, illustrative prediction |
+| `/dashboard/green` | Areas, coverage, monthly NDVI, overlay or coverage layer |
 
-One selected area (`CityContext`, kept in `sessionStorage`) is shared by the header selector, every list, every
-map marker and every chart, so they always agree. Unknown dashboard URLs redirect to `/dashboard`.
+The selected area persists for the session (`sessionStorage`). Unknown dashboard URLs redirect to `/dashboard`.
 
-## Structure
+## Project structure
 
-- `src/data/fixtures.ts` typed fixtures: 10 Kolkata areas and the corridor / station / noise site / green site definitions
-- `src/services/types.ts` the API contract (`UrbanMindApi`) and all response types
-- `src/services/demoProvider.ts` async demo implementation, deterministic (same output on every load, overlapping windows agree)
-- `src/services/api.ts` the single swap point pages import from
-- `src/lib/scales.ts` congestion / AQI / noise / NDVI thresholds and legends; `lib/time.ts` IST formatting; `lib/series.ts` chart helpers
-- `src/components/landing/` landing sections; `components/dashboard/` layout, `PointMap`, shared UI
-- `reference/` original Stitch export and `AUDIT.md`
+```text
+src/
+├─ data/fixtures.ts          typed fixtures: 10 Kolkata areas and their corridors, stations, sites
+├─ services/
+│  ├─ types.ts               API contract (UrbanMindApi) and response types
+│  ├─ demoProvider.ts        deterministic async demo implementation
+│  └─ api.ts                 the single swap point pages import from
+├─ lib/                      scales (AQI, congestion, noise, NDVI), IST time, chart helpers, chatbot, robotBus
+├─ pages/                    Overview, Traffic, Air, Noise, Green, Landing
+├─ components/
+│  ├─ landing/               hero, disciplines, landmarks, footer, chat assistant
+│  ├─ dashboard/             layout, PointMap, shared UI
+│  └─ ui/                    robot scene, glow button, soft aurora, wordmark footer, chat bubble
+reference/                   original Stitch export and AUDIT.md
+```
 
 ## Data fields
 
