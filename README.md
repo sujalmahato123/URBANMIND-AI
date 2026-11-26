@@ -7,14 +7,27 @@
 **Urban planning intelligence for Kolkata.**
 Traffic, air, noise and vegetation in one console, on clearly labeled demo data.
 
-![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![Three.js](https://img.shields.io/badge/Three.js-000000?style=for-the-badge&logo=threedotjs&logoColor=white)
-![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
+<br />
+
+<a href="https://urbanmind-ai-kdkj.vercel.app">
+  <img src="https://img.shields.io/badge/%E2%96%B6%20%20LIVE%20DEMO-urbanmind--ai--kdkj.vercel.app-d1f031?style=for-the-badge&labelColor=0d0e11" alt="Open the live demo" height="46" />
+</a>
+
+<br /><br />
+
+![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=flat-square&logo=leaflet&logoColor=white)
+![Vercel](https://img.shields.io/badge/Hosted_on-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
 
 `Demo data · Simulated` &nbsp;·&nbsp; `Frontend only` &nbsp;·&nbsp; `API-ready` &nbsp;·&nbsp; `Asia/Kolkata (IST)`
+
+<br />
+
+[**Live demo**](https://urbanmind-ai-kdkj.vercel.app) &nbsp;·&nbsp; [Console](https://urbanmind-ai-kdkj.vercel.app/dashboard) &nbsp;·&nbsp; [Traffic](https://urbanmind-ai-kdkj.vercel.app/dashboard/traffic) &nbsp;·&nbsp; [Air](https://urbanmind-ai-kdkj.vercel.app/dashboard/air) &nbsp;·&nbsp; [Noise](https://urbanmind-ai-kdkj.vercel.app/dashboard/noise) &nbsp;·&nbsp; [Green](https://urbanmind-ai-kdkj.vercel.app/dashboard/green)
 
 </div>
 
@@ -31,6 +44,15 @@ Traffic, air, noise and vegetation in one console, on clearly labeled demo data.
 
 One selected area is shared across the header selector, every list, every map marker and every chart, so they
 always agree. Time filters (12h / 24h / 48h, or 6M / 12M / 24M) change the series on screen.
+
+## Try it in 30 seconds
+
+> **Open the [live demo](https://urbanmind-ai-kdkj.vercel.app)** and follow the robot.
+
+1. **Scroll to the robot.** Move your mouse and it looks at you; click it and its eyes turn to hearts.
+2. **Pick a module** (Traffic, Air Quality, Noise or Green Space). The robot walks to the button, then opens the page.
+3. **Pick an area** on the map or in the list, then change the time window. Charts, map and cards all update together.
+4. **Scroll on.** The robot glides to the corner and becomes the assistant. Click it and ask, for example, *"AQI in Esplanade"*.
 
 ## Highlights
 
@@ -53,6 +75,8 @@ npm run preview    # serve the production build
 Node 20+. Map tiles come from OpenStreetMap, so the map panels need internet access.
 
 ## Deploy to Vercel
+
+Live at **https://urbanmind-ai-kdkj.vercel.app**. To deploy your own copy:
 
 1. Push this repo to GitHub.
 2. In Vercel choose **Add New → Project** and import the repo.
@@ -136,3 +160,17 @@ current reading. `getAirHistory` returns `Reading[]` with `values: { pm25, pm10,
 - There is no lint script in `package.json`; `npm run build` runs `tsc -b` (strict, no unused locals) and `vite build`.
 - Map tiles come from OpenStreetMap and need internet access. If tiles fail, a notice appears, markers still render and the location lists still work. Attribution stays visible.
 - Landing copy still contains illustrative marketing figures (for example the Kolkata site cards); they are tagged as demo scenarios.
+
+## Credits
+
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+- Kolkata photographs are from Wikimedia Commons under CC BY and CC BY-SA licences. Authors and licences are listed in `src/data/photoCredits.ts`.
+- Aurora background from [React Bits](https://reactbits.dev); glow button by Louis Studios.
+
+---
+
+<div align="center">
+
+Built for Kolkata. All figures are simulated demo data.
+
+</div>
