@@ -1,0 +1,184 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    position: relative;
+    overscroll-behavior: none;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: rgba(209, 240, 49, 0.3);
+  }
+  :focus-visible {
+    outline: 2px solid #d1f031;
+    outline-offset: 2px;
+  }
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+html {
+  position: relative;
+  scrollbar-width: none;
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  font-size: 24px;
+}
+
+/* Leaflet: tiles are inverted only in dark theme */
+.dark .um-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.75) contrast(0.9) saturate(0.4);
+}
+.um-map .leaflet-container {
+  background: rgb(var(--c-surface-container-lowest));
+  font-family: 'JetBrains Mono', monospace;
+}
+.um-map .leaflet-control-attribution {
+  background: rgb(var(--c-surface-container-lowest) / 0.8) !important;
+  color: rgb(var(--c-outline)) !important;
+  font-size: 9px;
+}
+.um-map .leaflet-control-attribution a {
+  color: rgb(var(--c-on-surface-variant)) !important;
+}
+.um-map .leaflet-control-zoom a {
+  background: rgb(var(--c-surface-container));
+  color: rgb(var(--c-on-surface));
+  border-color: rgb(var(--c-surface-container-high));
+}
+
+/* Reference-inspired load/entrance keyframes (CSS so they cost no JS) */
+@keyframes um-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes um-rule {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes um-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes um-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes um-float {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.animate-um-caret {
+  animation: um-caret 1s steps(1) infinite;
+}
+.animate-um-dash {
+  animation: um-dash 2.4s linear infinite;
+}
+.animate-um-float {
+  animation: um-float 4s ease-in-out infinite;
+}
+
+/* Liquid fill: an accent liquid with a rippling surface rises inside the element on hover/focus. */
+.liquid {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.liquid::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100% + 12px);
+  background: linear-gradient(105deg, rgb(209 240 49 / 0.62), rgb(47 217 244 / 0.62), rgb(168 85 247 / 0.6), rgb(251 146 60 / 0.62), rgb(209 240 49 / 0.62));
+  background-size: 300% 100%;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 12'%3E%3Cpath d='M0 6 Q10 0 20 6 T40 6 V12 H0 Z'/%3E%3C/svg%3E"), linear-gradient(#000, #000);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 12'%3E%3Cpath d='M0 6 Q10 0 20 6 T40 6 V12 H0 Z'/%3E%3C/svg%3E"), linear-gradient(#000, #000);
+  -webkit-mask-size: 40px 12px, 100% calc(100% - 11px);
+  mask-size: 40px 12px, 100% calc(100% - 11px);
+  -webkit-mask-repeat: repeat-x, no-repeat;
+  mask-repeat: repeat-x, no-repeat;
+  -webkit-mask-position: 0 0, 0 11px;
+  mask-position: 0 0, 0 11px;
+  transform: translateY(100%);
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: um-ripple 1.4s linear infinite, um-flow 5s linear infinite;
+  pointer-events: none;
+}
+.liquid:hover::before,
+.liquid:focus-visible::before {
+  transform: translateY(-12px);
+}
+.liquid:hover,
+.liquid:focus-visible {
+  color: rgb(var(--c-primary)) !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+}
+@keyframes um-flow {
+  to {
+    background-position: 300% 0;
+  }
+}
+@keyframes um-ripple {
+  from {
+    -webkit-mask-position: 0 0, 0 11px;
+    mask-position: 0 0, 0 11px;
+  }
+  to {
+    -webkit-mask-position: 40px 0, 0 11px;
+    mask-position: 40px 0, 0 11px;
+  }
+}
+
+.cad-grid {
+  background-image: linear-gradient(#1a1d23 1px, transparent 1px), linear-gradient(90deg, #1a1d23 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
