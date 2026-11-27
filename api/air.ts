@@ -1,4 +1,4 @@
-import { getAirReading } from '../server/air'
+import { getAirReading } from '../server/air.js'
 
 declare const process: { env: Record<string, string | undefined> }
 
