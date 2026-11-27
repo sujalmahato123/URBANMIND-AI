@@ -8,6 +8,7 @@ import { LAYERS, aqiStatus } from '../lib/scales'
 import { chartRows, hasData } from '../lib/series'
 import { fmtIST } from '../lib/time'
 import { api } from '../services/api'
+import type { AirApiErr, AirApiOk } from '../../server/air'
 import type { Kpi } from '../services/types'
 
 type Pol = 'pm25' | 'pm10'
@@ -27,6 +28,9 @@ export default function Air() {
   const [showLimit, setShowLimit] = useState(true)
   const stations = useAsync(() => api.listAirStations(), [])
   const stationId = `${zone.id}-aq`
+  // Real CPCB reading (server-side /api/air). Any failure resolves to null and the page keeps its simulated data.
+  const liveRes = useAsync(() => fetch('/api/air').then((r) => (r.ok ? (r.json() as Promise<AirApiOk | AirApiErr>) : null)).catch(() => null), [])
+  const live = liveRes.data && liveRes.data.ok ? liveRes.data : null
   // Flow a backend will mirror: station selection -> latest readings -> historical series.
   const detail = useAsync(() => Promise.all([api.getAirLatest(stationId), api.getAirHistory(stationId, Number(hours))]), [stationId, hours])
 
@@ -38,15 +42,18 @@ export default function Air() {
       <DataState state={stations}>
         {(sd) => (
           <DataState state={detail}>
-            {([latest, hist]) => {
+            {([simLatest, hist]) => {
               const st = sd.stations.find((s) => s.id === hist.stationId) ?? sd.stations[0]
+              const isLive = live !== null && st.id === live.stationId
+              // Live station: only PM, timestamp and source are real. Overall AQI and history are unavailable from the feed.
+              const latest = isLive ? { ...simLatest, ts: live.ts, aqi: null, category: null, pm25: live.pm25, pm10: live.pm10 } : simLatest
               const long = hist.windowHours > 24
               const rows = chartRows(hist.readings, pol, long)
-              const empty = !hasData(hist.readings, pol)
+              const empty = isLive || !hasData(hist.readings, pol)
               const aqiSt = aqiStatus(latest.aqi)
               const ok = (s: typeof aqiSt) => (s === 'missing' ? 'watch' : s)
               const kpis: Kpi[] = [
-                { id: 'aqi', label: 'AQI (NAQI)', value: latest.aqi === null ? 'No reading' : String(latest.aqi), unit: latest.category ?? undefined, status: ok(aqiSt) },
+                { id: 'aqi', label: 'AQI (NAQI)', value: latest.aqi === null ? (isLive ? 'Unavailable' : 'No reading') : String(latest.aqi), unit: latest.category ?? undefined, status: ok(aqiSt) },
                 { id: 'pm25', label: 'PM₂.₅', value: latest.pm25 === null ? '—' : String(latest.pm25), unit: 'µg/m³', status: ok(latest.pm25 === null ? 'missing' : latest.pm25 > 90 ? 'critical' : latest.pm25 > 60 ? 'watch' : 'optimal') },
                 { id: 'pm10', label: 'PM₁₀', value: latest.pm10 === null ? '—' : String(latest.pm10), unit: 'µg/m³', status: ok(latest.pm10 === null ? 'missing' : latest.pm10 > 250 ? 'critical' : latest.pm10 > 100 ? 'watch' : 'optimal') },
                 { id: 'ts', label: 'Latest reading', value: latest.ts ? fmtIST(latest.ts).replace(' IST', '') : 'None', unit: latest.ts ? 'IST' : undefined, status: latest.ts ? 'optimal' : 'watch' },
@@ -67,7 +74,11 @@ export default function Air() {
                       }
                     >
                       {empty ? (
-                        <EmptyNote>No readings for this station in the selected window. The sensor is offline in the demo data.</EmptyNote>
+                        <EmptyNote>
+                          {isLive
+                            ? 'Historical readings are unavailable. The CPCB feed provides only the latest hourly average.'
+                            : 'No readings for this station in the selected window. The sensor is offline in the demo data.'}
+                        </EmptyNote>
                       ) : (
                         <div className="h-72">
                           <ResponsiveContainer width="100%" height="100%">
@@ -90,7 +101,7 @@ export default function Air() {
                         label="Air quality stations"
                         selectedId={st.id}
                         onSelect={(id) => setZoneId(sd.stations.find((s) => s.id === id)?.areaId ?? zone.id)}
-                        items={sd.stations.map((s) => ({ id: s.id, name: s.name, sub: s.latestAqi === null ? 'No current reading' : undefined, value: s.latestAqi === null ? '—' : `AQI ${s.latestAqi}`, status: s.status }))}
+                        items={sd.stations.map((s) => (live && s.id === live.stationId ? { id: s.id, name: s.name, sub: 'Live · CPCB', value: `PM₂.₅ ${live.pm25}`, status: 'watch' as const } : { id: s.id, name: s.name, sub: s.latestAqi === null ? 'No current reading' : undefined, value: s.latestAqi === null ? '—' : `AQI ${s.latestAqi}`, status: s.status }))}
                       />
                     </Panel>
                   </div>
@@ -106,7 +117,9 @@ export default function Air() {
                       legendTitle={LAYERS.air.legendTitle}
                     />
                     <p className="font-label-code text-label-code text-on-surface-variant mt-3">
-                      {st.name} · {latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}. Simulated values.
+                      {isLive
+                        ? `${live.station} · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ (hourly average) · ${fmtIST(live.ts)} · AQI unavailable. Source: ${live.source}. Other stations show simulated values.`
+                        : `${st.name} · ${latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}. Simulated values.`}
                     </p>
                   </Panel>
                 </>
