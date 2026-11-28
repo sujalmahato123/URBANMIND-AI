@@ -72,6 +72,8 @@ export function AccountMenu() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
+  const [outBusy, setOutBusy] = useState(false)
+  const [outError, setOutError] = useState<string | null>(null)
   const menu = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -178,6 +180,7 @@ export function AccountMenu() {
 
   const onForgot = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!cfg?.mail) return setError('Password reset by email is not enabled on this site yet. Please contact the site owner.')
     void run(async () => {
       const r = await sendCode('forget-password')
       if (r.error) return setError(friendly(r.error))
@@ -206,6 +209,20 @@ export function AccountMenu() {
       if (r.error) return setError(friendly(r.error))
       setNotice('A new code is on its way.')
     })
+  }
+
+  async function signOut() {
+    setOutBusy(true)
+    setOutError(null)
+    try {
+      const r = await authClient.signOut()
+      if (r.error) throw new Error(r.error.message)
+      // Reload so every part of the page drops the old session, whatever state the client cache was in.
+      window.location.reload()
+    } catch {
+      setOutBusy(false)
+      setOutError('Could not sign out. Please check your connection and try again.')
+    }
   }
 
   async function google() {
@@ -252,15 +269,13 @@ export function AccountMenu() {
           <Link to="/dashboard" onClick={close} className="h-10 rounded-full inline-flex items-center justify-center bg-primary-container text-on-primary-container font-label-code text-label-code uppercase font-semibold">
             Open console
           </Link>
-          <button
-            type="button"
-            onClick={async () => {
-              await authClient.signOut()
-              close()
-            }}
-            className="h-10 rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase"
-          >
-            Sign out
+          {outError && (
+            <p role="alert" className="font-body-sm text-body-sm text-error">
+              {outError}
+            </p>
+          )}
+          <button type="button" onClick={signOut} disabled={outBusy} className="h-10 rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase disabled:opacity-60">
+            {outBusy ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
       )}
@@ -331,11 +346,9 @@ export function AccountMenu() {
                     <Field label="Password">
                       <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" placeholder="Your password" />
                     </Field>
-                    {cfg.mail && (
-                      <button type="button" onClick={() => go('forgot')} className="self-end font-body-sm text-body-sm text-on-surface-variant underline">
-                        Forgot password?
-                      </button>
-                    )}
+                    <button type="button" onClick={() => go('forgot')} className="self-end font-body-sm text-body-sm text-on-surface-variant underline">
+                      Forgot password?
+                    </button>
                     {error && <p role="alert" className="font-body-sm text-body-sm text-error">{error}</p>}
                     <button type="submit" disabled={busy} className={primaryBtn}>{busy ? 'Please wait…' : 'Sign in'}</button>
                   </form>
