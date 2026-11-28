@@ -1,77 +1,234 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { authClient, type AuthConfig } from '../../lib/auth-client'
 import { Icon } from './Icon'
 
-type Mode = 'signin' | 'signup'
+type View = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
 
-const field =
-  'w-full h-10 rounded-lg px-3 bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:border-primary-container'
+const input =
+  'w-full h-11 rounded-lg px-3 bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:border-primary-container'
+const primaryBtn = 'h-11 w-full rounded-full bg-primary-container text-on-primary-container font-label-code text-label-code uppercase font-semibold transition-all hover:brightness-110 disabled:opacity-60'
+const ghostBtn = 'h-11 w-full rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase transition-colors hover:bg-surface-container disabled:opacity-60'
 
-/** Profile button for the landing header: sign in / create account (email or Google), then a small account menu. */
+const COOLDOWN = 60
+
+function friendly(e: { status?: number; code?: string; message?: string } | null | undefined): string {
+  if (!e) return ''
+  if (e.status === 429) return 'Too many attempts. Please wait a minute and try again.'
+  const code = e.code ?? ''
+  if (code.includes('OTP_EXPIRED') || code.includes('INVALID_OTP')) return 'That code is incorrect or has expired.'
+  if (code.includes('TOO_MANY_ATTEMPTS')) return 'Too many wrong codes. Request a new code.'
+  if (code === 'INVALID_EMAIL_OR_PASSWORD') return 'Incorrect email or password.'
+  if (code === 'USER_ALREADY_EXISTS' || code.startsWith('USER_ALREADY_EXISTS')) return 'An account with this email already exists. Try signing in.'
+  if (code === 'PASSWORD_TOO_SHORT') return 'Password must be at least 8 characters.'
+  return e.message || 'Something went wrong. Please try again.'
+}
+
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z" />
+      <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" />
+    </svg>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="font-label-badge text-label-badge uppercase text-on-surface-variant">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function PasswordInput({ value, onChange, autoComplete, placeholder }: { value: string; onChange: (v: string) => void; autoComplete: string; placeholder?: string }) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative">
+      <input className={`${input} pr-11`} type={show ? 'text' : 'password'} autoComplete={autoComplete} required minLength={8} maxLength={128} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-on-surface-variant">
+        <Icon name={show ? 'visibility_off' : 'visibility'} size={18} />
+      </button>
+    </div>
+  )
+}
+
+/** Profile button for the landing header. Signed out: a sign in / sign up dialog (email codes, Google). Signed in: a small account menu. */
 export function AccountMenu() {
   const { data: session, isPending } = authClient.useSession()
   const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState<Mode>('signin')
+  const [view, setView] = useState<View>('signin')
   const [cfg, setCfg] = useState<AuthConfig | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const box = useRef<HTMLDivElement>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [cooldown, setCooldown] = useState(0)
+  const menu = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     fetch('/api/auth/config')
       .then((r) => r.json() as Promise<AuthConfig>)
       .then(setCfg)
-      .catch(() => setCfg({ configured: false, google: false }))
+      .catch(() => setCfg({ configured: false, google: false, mail: false }))
   }, [])
 
   useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+    if (cooldown <= 0) return
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [cooldown])
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const onDown = (e: MouseEvent) => session && !menu.current?.contains(e.target as Node) && setOpen(false)
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onDown)
+    const prev = document.body.style.overflow
+    if (!session) document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onDown)
+      document.body.style.overflow = prev
+    }
+  }, [open, session])
+
+  const go = (v: View, keepNotice = false) => {
+    setView(v)
+    setError(null)
+    if (!keepNotice) setNotice(null)
+    setCode('')
+  }
+  const close = () => {
+    setOpen(false)
+    setView('signin')
+    setPassword('')
+    setConfirm('')
+    setCode('')
+    setError(null)
+    setNotice(null)
+  }
+
+  async function sendCode(type: 'email-verification' | 'forget-password') {
+    const r = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type })
+    if (!r.error) setCooldown(COOLDOWN)
+    return r
+  }
+
+  async function run(fn: () => Promise<void>) {
     setBusy(true)
     setError(null)
-    const res = mode === 'signup' ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password }) : await authClient.signIn.email({ email: email.trim(), password })
-    setBusy(false)
-    if (res.error) {
-      setError(res.error.status === 429 ? 'Too many attempts. Please wait a minute and try again.' : res.error.message || 'Something went wrong. Please try again.')
-      return
+    try {
+      await fn()
+    } catch {
+      setError('Network error. Please check your connection and try again.')
     }
-    setPassword('')
-    setOpen(false)
+    setBusy(false)
+  }
+
+  const onSignIn = (e: React.FormEvent) => {
+    e.preventDefault()
+    void run(async () => {
+      const r = await authClient.signIn.email({ email: email.trim(), password })
+      if (r.error) {
+        if (r.error.status === 403) {
+          // Account exists but the address is not verified yet: send a fresh code and continue there.
+          await sendCode('email-verification')
+          setNotice('Please verify your email first. We sent you a code.')
+          go('verify', true)
+          return
+        }
+        setError(friendly(r.error))
+        return
+      }
+      close()
+    })
+  }
+
+  const onSignUp = (e: React.FormEvent) => {
+    e.preventDefault()
+    void run(async () => {
+      const r = await authClient.signUp.email({ name: name.trim(), email: email.trim(), password })
+      if (r.error) return setError(friendly(r.error))
+      if (cfg?.mail) {
+        setCooldown(COOLDOWN)
+        setNotice(`We sent a 6-digit code to ${email.trim()}.`)
+        go('verify', true)
+      } else close()
+    })
+  }
+
+  const onVerify = (e: React.FormEvent) => {
+    e.preventDefault()
+    void run(async () => {
+      const r = await authClient.emailOtp.verifyEmail({ email: email.trim(), otp: code.trim() })
+      if (r.error) return setError(friendly(r.error))
+      close()
+    })
+  }
+
+  const onForgot = (e: React.FormEvent) => {
+    e.preventDefault()
+    void run(async () => {
+      const r = await sendCode('forget-password')
+      if (r.error) return setError(friendly(r.error))
+      // Same message whether or not the account exists, so addresses cannot be probed.
+      setNotice(`If an account exists for ${email.trim()}, we sent a 6-digit code.`)
+      go('reset', true)
+    })
+  }
+
+  const onReset = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (password !== confirm) return setError('Passwords do not match.')
+    void run(async () => {
+      const r = await authClient.emailOtp.resetPassword({ email: email.trim(), otp: code.trim(), password })
+      if (r.error) return setError(friendly(r.error))
+      setPassword('')
+      setConfirm('')
+      setNotice('Password updated. Sign in with your new password.')
+      go('signin', true)
+    })
+  }
+
+  async function resend() {
+    await run(async () => {
+      const r = await sendCode(view === 'reset' ? 'forget-password' : 'email-verification')
+      if (r.error) return setError(friendly(r.error))
+      setNotice('A new code is on its way.')
+    })
   }
 
   async function google() {
     setBusy(true)
     setError(null)
-    const res = await authClient.signIn.social({ provider: 'google', callbackURL: window.location.href })
-    if (res?.error) {
+    const r = await authClient.signIn.social({ provider: 'google', callbackURL: window.location.href })
+    if (r?.error) {
       setBusy(false)
-      setError(res.error.message || 'Google sign-in failed.')
+      setError(friendly(r.error))
     }
   }
 
   const initial = (session?.user.name || session?.user.email || '?').trim().charAt(0).toUpperCase()
+  const tab = view === 'signup' ? 'signup' : 'signin'
+  const showTabs = view === 'signin' || view === 'signup'
 
   return (
-    <div ref={box} className="relative">
+    <div ref={menu} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? close() : setOpen(true))}
         aria-label={session ? 'Account menu' : 'Sign in'}
+        aria-haspopup="dialog"
         aria-expanded={open}
         className="w-8 h-8 rounded-full bg-primary flex items-center justify-center overflow-hidden"
       >
@@ -86,78 +243,177 @@ export function AccountMenu() {
         )}
       </button>
 
-      {open && (
-        <div role="dialog" aria-label={session ? 'Account' : 'Sign in'} className="absolute right-0 top-11 w-[19rem] max-w-[calc(100vw-2rem)] rounded-xl bg-surface-container-low border border-outline-variant p-space-md shadow-xl">
-          {isPending ? (
-            <p className="font-body-sm text-body-sm text-on-surface-variant">Loading…</p>
-          ) : session ? (
-            <div className="flex flex-col gap-space-sm">
-              <div>
-                <p className="font-body-md text-body-md text-on-surface font-semibold truncate">{session.user.name}</p>
-                <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{session.user.email}</p>
-              </div>
-              <Link to="/dashboard" onClick={() => setOpen(false)} className="h-10 rounded-full inline-flex items-center justify-center bg-primary-container text-on-primary-container font-label-code text-label-code uppercase font-semibold">
-                Open console
-              </Link>
-              <button
-                type="button"
-                onClick={async () => {
-                  await authClient.signOut()
-                  setOpen(false)
-                }}
-                className="h-10 rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase"
-              >
-                Sign out
-              </button>
-            </div>
-          ) : cfg && !cfg.configured ? (
-            <p className="font-body-sm text-body-sm text-on-surface-variant">Sign-in is not available on this server yet.</p>
-          ) : (
-            <form onSubmit={submit} className="flex flex-col gap-space-sm">
-              <p className="font-label-code text-label-code uppercase text-on-surface">{mode === 'signin' ? 'Sign in' : 'Create account'}</p>
-              {cfg?.google && (
-                <>
-                  <button type="button" onClick={google} disabled={busy} className="h-10 rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase disabled:opacity-60">
-                    Continue with Google
-                  </button>
-                  <p className="text-center font-label-badge text-label-badge text-outline uppercase">or</p>
-                </>
-              )}
-              {mode === 'signup' && <input className={field} type="text" autoComplete="name" required maxLength={80} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />}
-              <input className={field} type="email" autoComplete="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <input
-                className={field}
-                type="password"
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                required
-                minLength={8}
-                maxLength={128}
-                placeholder={mode === 'signup' ? 'Password (8+ characters)' : 'Password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              {error && (
-                <p role="alert" className="font-body-sm text-body-sm text-error">
-                  {error}
-                </p>
-              )}
-              <button type="submit" disabled={busy} className="h-10 rounded-full bg-primary-container text-on-primary-container font-label-code text-label-code uppercase font-semibold disabled:opacity-60">
-                {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === 'signin' ? 'signup' : 'signin')
-                  setError(null)
-                }}
-                className="font-body-sm text-body-sm text-on-surface-variant underline"
-              >
-                {mode === 'signin' ? 'New here? Create an account' : 'Have an account? Sign in'}
-              </button>
-            </form>
-          )}
+      {open && session && (
+        <div role="dialog" aria-label="Account" className="absolute right-0 top-11 w-[19rem] max-w-[calc(100vw-2rem)] rounded-xl bg-surface-container-low border border-outline-variant p-space-md shadow-xl flex flex-col gap-space-sm">
+          <div>
+            <p className="font-body-md text-body-md text-on-surface font-semibold truncate">{session.user.name}</p>
+            <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{session.user.email}</p>
+          </div>
+          <Link to="/dashboard" onClick={close} className="h-10 rounded-full inline-flex items-center justify-center bg-primary-container text-on-primary-container font-label-code text-label-code uppercase font-semibold">
+            Open console
+          </Link>
+          <button
+            type="button"
+            onClick={async () => {
+              await authClient.signOut()
+              close()
+            }}
+            className="h-10 rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase"
+          >
+            Sign out
+          </button>
         </div>
       )}
+
+      {open &&
+        !session &&
+        // Portal: the header has a transform/backdrop-filter, which would otherwise trap a `fixed` overlay inside the header bar.
+        createPortal(
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+          <div role="dialog" aria-modal="true" aria-label="Sign in or create an account" className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-surface-container-low border border-outline-variant p-space-lg shadow-2xl">
+            <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
+              <Icon name="close" size={20} />
+            </button>
+            <p className="font-label-code text-label-code uppercase tracking-wider text-primary font-bold mb-space-md">
+              URBANMIND <span className="text-primary-container">AI</span>
+            </p>
+
+            {isPending || !cfg ? (
+              <p className="font-body-sm text-body-sm text-on-surface-variant">Loading…</p>
+            ) : !cfg.configured ? (
+              <p className="font-body-md text-body-md text-on-surface-variant">Sign-in is not available on this server yet.</p>
+            ) : (
+              <>
+                {showTabs && (
+                  <>
+                    <h2 className="font-headline-sm text-headline-sm text-on-surface mb-1">{tab === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mb-space-md">{tab === 'signin' ? 'Sign in to continue to the console.' : 'Join UrbanMind AI to save your view of Kolkata.'}</p>
+                    <div role="tablist" aria-label="Sign in or sign up" className="grid grid-cols-2 gap-1 p-1 rounded-full bg-surface-container-lowest border border-outline-variant mb-space-md">
+                      {(['signin', 'signup'] as const).map((t) => (
+                        <button
+                          key={t}
+                          role="tab"
+                          type="button"
+                          aria-selected={tab === t}
+                          onClick={() => go(t)}
+                          className={`h-9 rounded-full font-label-code text-label-code uppercase transition-colors ${tab === t ? 'bg-primary-container text-on-primary-container font-semibold' : 'text-on-surface-variant'}`}
+                        >
+                          {t === 'signin' ? 'Sign in' : 'Sign up'}
+                        </button>
+                      ))}
+                    </div>
+                    {cfg.google && (
+                      <>
+                        <button type="button" onClick={google} disabled={busy} className={`${ghostBtn} inline-flex items-center justify-center gap-2`}>
+                          <GoogleLogo /> Continue with Google
+                        </button>
+                        <div className="flex items-center gap-3 my-space-md">
+                          <span className="h-px flex-1 bg-outline-variant" />
+                          <span className="font-label-badge text-label-badge uppercase text-outline">or with email</span>
+                          <span className="h-px flex-1 bg-outline-variant" />
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+
+                {notice && (
+                  <p role="status" className="mb-space-sm rounded-lg bg-primary-container/10 border border-primary-container/25 text-on-surface font-body-sm text-body-sm px-3 py-2">
+                    {notice}
+                  </p>
+                )}
+
+                {view === 'signin' && (
+                  <form onSubmit={onSignIn} className="flex flex-col gap-space-sm">
+                    <Field label="Email">
+                      <input className={input} type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    </Field>
+                    <Field label="Password">
+                      <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" placeholder="Your password" />
+                    </Field>
+                    {cfg.mail && (
+                      <button type="button" onClick={() => go('forgot')} className="self-end font-body-sm text-body-sm text-on-surface-variant underline">
+                        Forgot password?
+                      </button>
+                    )}
+                    {error && <p role="alert" className="font-body-sm text-body-sm text-error">{error}</p>}
+                    <button type="submit" disabled={busy} className={primaryBtn}>{busy ? 'Please wait…' : 'Sign in'}</button>
+                  </form>
+                )}
+
+                {view === 'signup' && (
+                  <form onSubmit={onSignUp} className="flex flex-col gap-space-sm">
+                    <Field label="Full name">
+                      <input className={input} type="text" autoComplete="name" required maxLength={80} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
+                    </Field>
+                    <Field label="Email">
+                      <input className={input} type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    </Field>
+                    <Field label="Password">
+                      <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" placeholder="At least 8 characters" />
+                    </Field>
+                    {error && <p role="alert" className="font-body-sm text-body-sm text-error">{error}</p>}
+                    <button type="submit" disabled={busy} className={primaryBtn}>{busy ? 'Please wait…' : 'Create account'}</button>
+                    {cfg.mail && <p className="font-body-sm text-body-sm text-on-surface-variant text-center">We will email you a 6-digit code to verify your address.</p>}
+                  </form>
+                )}
+
+                {view === 'verify' && (
+                  <form onSubmit={onVerify} className="flex flex-col gap-space-sm">
+                    <h2 className="font-headline-sm text-headline-sm text-on-surface">Verify your email</h2>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">Enter the 6-digit code sent to {email.trim() || 'your email'}.</p>
+                    <Field label="Verification code">
+                      <input className={`${input} tracking-[0.5em] text-center text-lg`} inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+                    </Field>
+                    {error && <p role="alert" className="font-body-sm text-body-sm text-error">{error}</p>}
+                    <button type="submit" disabled={busy || code.length !== 6} className={primaryBtn}>{busy ? 'Please wait…' : 'Verify and continue'}</button>
+                    <button type="button" onClick={resend} disabled={busy || cooldown > 0} className="font-body-sm text-body-sm text-on-surface-variant underline disabled:no-underline disabled:opacity-60">
+                      {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+                    </button>
+                    <button type="button" onClick={() => go('signin')} className="font-body-sm text-body-sm text-on-surface-variant underline">Back to sign in</button>
+                  </form>
+                )}
+
+                {view === 'forgot' && (
+                  <form onSubmit={onForgot} className="flex flex-col gap-space-sm">
+                    <h2 className="font-headline-sm text-headline-sm text-on-surface">Reset your password</h2>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">Enter your email and we will send you a 6-digit code.</p>
+                    <Field label="Email">
+                      <input className={input} type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    </Field>
+                    {error && <p role="alert" className="font-body-sm text-body-sm text-error">{error}</p>}
+                    <button type="submit" disabled={busy} className={primaryBtn}>{busy ? 'Please wait…' : 'Send code'}</button>
+                    <button type="button" onClick={() => go('signin')} className="font-body-sm text-body-sm text-on-surface-variant underline">Back to sign in</button>
+                  </form>
+                )}
+
+                {view === 'reset' && (
+                  <form onSubmit={onReset} className="flex flex-col gap-space-sm">
+                    <h2 className="font-headline-sm text-headline-sm text-on-surface">Choose a new password</h2>
+                    <Field label="6-digit code">
+                      <input className={`${input} tracking-[0.5em] text-center text-lg`} inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+                    </Field>
+                    <Field label="New password">
+                      <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" placeholder="At least 8 characters" />
+                    </Field>
+                    <Field label="Confirm new password">
+                      <PasswordInput value={confirm} onChange={setConfirm} autoComplete="new-password" placeholder="Repeat the password" />
+                    </Field>
+                    {error && <p role="alert" className="font-body-sm text-body-sm text-error">{error}</p>}
+                    <button type="submit" disabled={busy || code.length !== 6} className={primaryBtn}>{busy ? 'Please wait…' : 'Update password'}</button>
+                    <button type="button" onClick={resend} disabled={busy || cooldown > 0} className="font-body-sm text-body-sm text-on-surface-variant underline disabled:no-underline disabled:opacity-60">
+                      {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+                    </button>
+                    <button type="button" onClick={() => go('signin')} className="font-body-sm text-body-sm text-on-surface-variant underline">Back to sign in</button>
+                  </form>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      ,
+          document.body,
+        )}
     </div>
   )
 }
