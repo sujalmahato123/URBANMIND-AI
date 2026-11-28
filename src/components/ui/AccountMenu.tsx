@@ -8,9 +8,9 @@ import { Icon } from './Icon'
 type View = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
 
 const input =
-  'w-full h-11 rounded-lg px-3 bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline transition-shadow focus:outline-none focus:border-primary-container focus:shadow-[0_0_0_4px_rgba(209,240,49,0.18)]'
+  'w-full h-11 rounded-lg px-3 bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline transition-shadow focus:outline-none focus:border-[#22d3ee] focus:shadow-[0_0_0_4px_rgba(34,211,238,0.18)]'
 const primaryBtn =
-  'h-11 w-full rounded-full bg-[linear-gradient(120deg,#d1f031,#b9e43a_55%,#7fe3a0)] text-on-primary-container font-label-code text-label-code uppercase font-semibold shadow-[0_12px_28px_-12px_rgba(209,240,49,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-12px_rgba(209,240,49,0.9)] active:translate-y-0 active:scale-[0.97] disabled:opacity-60 disabled:hover:translate-y-0'
+  'h-11 w-full rounded-full bg-[linear-gradient(120deg,#22d3ee,#0ea5e9_50%,#2563eb)] text-white font-label-code text-label-code uppercase font-semibold shadow-[0_12px_28px_-12px_rgba(34,211,238,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-12px_rgba(34,211,238,0.9)] active:translate-y-0 active:scale-[0.97] disabled:opacity-60 disabled:hover:translate-y-0'
 const ghostBtn = 'h-11 w-full rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase transition-all duration-200 hover:-translate-y-0.5 hover:bg-surface-container active:scale-[0.97] disabled:opacity-60'
 
 const COOLDOWN = 60
@@ -82,11 +82,11 @@ export function AccountMenu() {
   const reduce = useReducedMotion()
   const mx = useMotionValue(0.5)
   const my = useMotionValue(0.5)
-  const rx = useSpring(useTransform(my, [0, 1], [3.5, -3.5]), { stiffness: 120, damping: 18 })
-  const ry = useSpring(useTransform(mx, [0, 1], [-5, 5]), { stiffness: 120, damping: 18 })
+  const rx = useSpring(useTransform(my, [0, 1], [7, -7]), { stiffness: 120, damping: 18 })
+  const ry = useSpring(useTransform(mx, [0, 1], [-9, 9]), { stiffness: 120, damping: 18 })
   const px = useMotionValue(-300)
   const py = useMotionValue(-300)
-  const glow = useMotionTemplate`radial-gradient(280px circle at ${px}px ${py}px, rgba(209,240,49,0.14), transparent 70%)`
+  const glow = useMotionTemplate`radial-gradient(280px circle at ${px}px ${py}px, rgba(34,211,238,0.14), transparent 70%)`
   const [pos, setPos] = useState<{ top: number; right: number }>({ top: 56, right: 16 })
 
   useEffect(() => {
@@ -287,7 +287,7 @@ export function AccountMenu() {
             <p className="font-body-md text-body-md text-on-surface font-semibold truncate">{session.user.name}</p>
             <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{session.user.email}</p>
           </div>
-          <Link to="/dashboard" onClick={close} className="h-10 rounded-full inline-flex items-center justify-center bg-primary-container text-on-primary-container font-label-code text-label-code uppercase font-semibold">
+          <Link to="/dashboard" onClick={close} className="h-10 rounded-full inline-flex items-center justify-center bg-[linear-gradient(120deg,#22d3ee,#0ea5e9_50%,#2563eb)] text-white font-label-code text-label-code uppercase font-semibold">
             Open console
           </Link>
           {outError && (
@@ -309,13 +309,23 @@ export function AccountMenu() {
         createPortal(
         <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && close()}>
           <div className="flex min-h-full items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-            <div className="relative w-full max-w-md" style={{ perspective: 1100 }}>
+            <div className="relative w-full max-w-md" style={{ perspective: 900 }}>
+              {/* pop-in: the whole card springs up out of the page with a little overshoot */}
+              <motion.div
+                className="relative"
+                style={{ transformStyle: 'preserve-3d' }}
+                initial={{ opacity: 0, y: reduce ? 0 : 80, scale: reduce ? 1 : 0.74, rotateX: reduce ? 0 : 30 }}
+                animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+                transition={{ type: 'spring', stiffness: 170, damping: 12, mass: 0.9 }}
+              >
               <motion.div
                 aria-hidden
-                className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-[conic-gradient(from_20deg,#d1f031,#22d3ee,#7c5cff,#d1f031)] blur-2xl"
-                animate={reduce ? { opacity: 0.18 } : { opacity: [0.12, 0.32, 0.12] }}
+                className="pointer-events-none absolute -inset-4 rounded-[2.2rem] bg-[conic-gradient(from_20deg,#22d3ee,#2563eb,#6366f1,#22d3ee)] blur-2xl"
+                animate={reduce ? { opacity: 0.22 } : { opacity: [0.16, 0.4, 0.16] }}
                 transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
               />
+              {/* soft floor shadow that makes the card look like it is floating above the page */}
+              <div aria-hidden className="pointer-events-none absolute left-6 right-6 -bottom-9 h-8 rounded-[50%] bg-black/70 blur-xl" />
               <motion.div
                 role="dialog"
                 aria-modal="true"
@@ -332,20 +342,24 @@ export function AccountMenu() {
                   my.set(0.5)
                 }}
                 style={{ rotateX: reduce ? 0 : rx, rotateY: reduce ? 0 : ry, transformStyle: 'preserve-3d' }}
-                initial={{ opacity: 0, y: reduce ? 0 : 28, scale: reduce ? 1 : 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ type: 'spring', stiffness: 140, damping: 18 }}
-                className="relative rounded-2xl bg-surface-container-low border border-outline-variant p-space-lg shadow-[0_40px_70px_-35px_rgba(0,0,0,0.9)]"
+                className="relative rounded-2xl bg-surface-container-low border border-[#22d3ee]/30 p-space-lg shadow-[0_60px_90px_-40px_rgba(34,211,238,0.4),0_40px_70px_-35px_rgba(0,0,0,0.95)]"
               >
+                {/* glass orbs that float in front of the card */}
+                {!reduce && (
+                  <>
+                    <motion.span aria-hidden className="pointer-events-none absolute -right-11 -top-11 hidden sm:block size-14 rounded-full bg-[radial-gradient(circle_at_30%_25%,#ffffff_0%,#22d3ee_28%,#2563eb_75%)] shadow-[0_18px_30px_-10px_rgba(37,99,235,0.8)]" style={{ transform: 'translateZ(70px)' }} animate={{ y: [0, -9, 0] }} transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }} />
+                    <motion.span aria-hidden className="pointer-events-none absolute -bottom-7 -left-9 hidden sm:block size-11 rounded-full bg-[radial-gradient(circle_at_30%_25%,#ffffff_0%,#6366f1_32%,#2563eb_80%)] shadow-[0_14px_24px_-10px_rgba(99,102,241,0.8)]" style={{ transform: 'translateZ(55px)' }} animate={{ y: [0, 8, 0] }} transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }} />
+                  </>
+                )}
                 {!reduce && <motion.div aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl" style={{ background: glow }} />}
-                <button type="button" onClick={close} aria-label="Close" style={{ transform: 'translateZ(30px)' }} className="absolute right-3 top-3 w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
+                <button type="button" onClick={close} aria-label="Close" style={{ transform: 'translateZ(50px)' }} className="absolute right-3 top-3 w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
                   <Icon name="close" size={20} />
                 </button>
-                <p style={{ transform: 'translateZ(24px)' }} className="relative font-label-code text-label-code uppercase tracking-wider text-primary font-bold mb-space-md">
-                  URBANMIND <span className="text-primary-container">AI</span>
+                <p style={{ transform: 'translateZ(40px)' }} className="relative font-label-code text-label-code uppercase tracking-wider text-primary font-bold mb-space-md">
+                  URBANMIND <span className="text-[#22d3ee]">AI</span>
                 </p>
 
-                <div className="relative" style={{ transform: 'translateZ(14px)' }}>
+                <div className="relative" style={{ transform: 'translateZ(24px)' }}>
             {isPending || !cfg ? (
               <p className="font-body-sm text-body-sm text-on-surface-variant">Loading…</p>
             ) : !cfg.configured ? (
@@ -364,9 +378,9 @@ export function AccountMenu() {
                           type="button"
                           aria-selected={tab === t}
                           onClick={() => go(t)}
-                          className={`relative h-9 rounded-full font-label-code text-label-code uppercase transition-colors ${tab === t ? 'text-on-primary-container font-semibold' : 'text-on-surface-variant'}`}
+                          className={`relative h-9 rounded-full font-label-code text-label-code uppercase transition-colors ${tab === t ? 'text-white font-semibold' : 'text-on-surface-variant'}`}
                         >
-                          {tab === t && <motion.span layoutId="auth-tab" className="absolute inset-0 rounded-full bg-[linear-gradient(120deg,#d1f031,#b9e43a_55%,#7fe3a0)] shadow-[0_8px_20px_-10px_rgba(209,240,49,0.8)]" transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }} />}
+                          {tab === t && <motion.span layoutId="auth-tab" className="absolute inset-0 rounded-full bg-[linear-gradient(120deg,#22d3ee,#0ea5e9_50%,#2563eb)] shadow-[0_8px_20px_-10px_rgba(34,211,238,0.8)]" transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }} />}
                           <span className="relative">{t === 'signin' ? 'Sign in' : 'Sign up'}</span>
                         </button>
                       ))}
@@ -387,7 +401,7 @@ export function AccountMenu() {
                 )}
 
                 {notice && (
-                  <p role="status" className="mb-space-sm rounded-lg bg-primary-container/10 border border-primary-container/25 text-on-surface font-body-sm text-body-sm px-3 py-2">
+                  <p role="status" className="mb-space-sm rounded-lg bg-[#22d3ee]/10 border border-[#22d3ee]/30 text-on-surface font-body-sm text-body-sm px-3 py-2">
                     {notice}
                   </p>
                 )}
@@ -481,6 +495,7 @@ export function AccountMenu() {
               </>
             )}
                 </div>
+              </motion.div>
               </motion.div>
             </div>
           </div>
