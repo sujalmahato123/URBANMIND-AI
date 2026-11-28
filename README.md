@@ -82,13 +82,23 @@ Live at **https://urbanmind-ai-kdkj.vercel.app**. To deploy your own copy:
 2. In Vercel choose **Add New → Project** and import the repo.
 3. Keep the defaults: framework **Vite**, build command `npm run build`, output directory `dist`.
 
-`vercel.json` rewrites every path to `index.html`, so direct links such as `/dashboard/air` work after a refresh.
+`vercel.json` rewrites page paths to `index.html` (so `/dashboard/air` works after a refresh), routes `/api/auth/*` to one function, and sets basic security headers.
 
 ## Scope
 
-UrbanMind AI is focused on Kolkata. Everything shown is simulated: no live sensors, no trained model, no backend.
-Timestamps are shown in Asia/Kolkata (IST). The latest "observed" timestamp of the demo dataset is
-27 Nov 2026 22:00 IST; the 6 hours after it are a simulated forecast.
+UrbanMind AI is focused on Kolkata. Traffic, noise and green space are simulated demo data. **Air Quality has a real
+backend**: live CPCB PM2.5/PM10 readings for six Kolkata stations (clearly tagged "Live · CPCB"), stored in Postgres so the
+chart shows real history; the other Air stations are tagged "Simulated". Overall AQI and forecasts are shown as unavailable
+rather than estimated. Login (email + Google) is available from the profile button. Timestamps are shown in Asia/Kolkata (IST).
+The simulated demo dataset's latest "observed" timestamp is 27 Nov 2026 22:00 IST; the 6 hours after it are a simulated forecast.
+
+## Backend and login (summary)
+
+- Air data: `server/air.ts` (CPCB feed), `server/store.ts` + `db/migrations/` (Postgres), `/api/air`, `/api/air/history`, `/api/ingest`. Setup, scheduling and limits: [docs/air-backend.md](docs/air-backend.md).
+- Login: Better Auth on the same database, `/api/auth/*`. Email codes (verify address, forgot password) need SMTP; Google needs OAuth keys. Setup: [docs/auth.md](docs/auth.md).
+- Environment variable names: `.env.example`. Real values live only in `.env.local` (git-ignored) and Vercel.
+- Checks: `npm run test:air`, `npm run test:auth`, `npm run build`.
+- Note: data.gov.in refuses connections from cloud servers, so hourly ingestion runs from a local machine (`npm run ingest`); see the air docs.
 
 ## Routes
 
@@ -153,7 +163,7 @@ readings -> historical chart**, which `src/pages/Air.tsx` already performs in th
 
 `getAirLatest` returns `{ stationId, ts, aqi, category, pm25, pm10 }` with `null` fields when the station has no
 current reading. `getAirHistory` returns `Reading[]` with `values: { pm25, pm10, aqi }`; forecast rows must have
-`kind: 'forecast'`. Out of scope for this phase: backend services, databases, live ingestion, authentication, ML inference.
+`kind: 'forecast'`. The Air page already merges real stations from `/api/air` and `/api/air/history` on top of this demo provider; the other modules are still demo-only.
 
 ## Notes
 

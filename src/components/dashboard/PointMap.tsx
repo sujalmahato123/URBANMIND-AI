@@ -33,9 +33,13 @@ interface Props {
 export function PointMap({ center, points, selectedId, onSelect, unit, zoom = 14, height = 'h-[380px]', dimBelow, legend, legendTitle }: Props) {
   const { theme } = useTheme()
   const [tilesFailed, setTilesFailed] = useState(false)
+  // On touch screens a one-finger drag must scroll the page, not pan the map (Leaflet would otherwise trap the gesture).
+  // Two fingers still pan and pinch-zoom the map.
+  const [touch] = useState(() => typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches || navigator.maxTouchPoints > 0 || window.innerWidth < 768))
   return (
+    <>
     <div className={`um-map ${height} w-full rounded-lg overflow-hidden relative`}>
-      <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} className="h-full w-full" attributionControl>
+      <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} dragging={!touch} className="h-full w-full" attributionControl>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -97,5 +101,7 @@ export function PointMap({ center, points, selectedId, onSelect, unit, zoom = 14
         </div>
       )}
     </div>
+    {touch && <p className="mt-2 font-label-badge text-label-badge text-outline uppercase">Swipe to scroll the page · use two fingers to move or zoom the map</p>}
+    </>
   )
 }

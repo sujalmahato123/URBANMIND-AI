@@ -51,8 +51,8 @@ export function Panel({ title, index, right, children, className = '' }: { title
   return (
     <section className={`rounded-lg bg-surface-container p-space-lg ${className}`}>
       {(title || right) && (
-        <header className="flex items-start justify-between gap-space-sm mb-space-md">
-          <div>
+        <header className="flex flex-wrap items-start justify-between gap-space-sm mb-space-md">
+          <div className="min-w-0">
             {index && <span className="font-label-badge text-label-badge text-outline uppercase block">{index}</span>}
             {title && <h2 className="font-headline-sm text-headline-sm uppercase text-primary font-bold">{title}</h2>}
           </div>
@@ -97,7 +97,7 @@ export function KpiGrid({ kpis }: { kpis: Kpi[] }) {
 
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="inline-flex items-center gap-1 bg-surface-container-lowest p-1 rounded-full font-label-code text-label-code">
+    <div role="tablist" aria-label={label} className="inline-flex max-w-full items-center gap-1 bg-surface-container-lowest p-1 rounded-full font-label-code text-label-code">
       {options.map((o) => {
         const on = o.value === value
         return (

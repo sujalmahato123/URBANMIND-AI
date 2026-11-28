@@ -52,7 +52,7 @@ const GlowCard: React.FC<GlowCardProps> = ({
         cardRef.current.style.setProperty('--yp', (y / window.innerHeight).toFixed(2))
       }
     }
-    document.addEventListener('pointermove', syncPointer)
+    document.addEventListener('pointermove', syncPointer, { passive: true })
     return () => document.removeEventListener('pointermove', syncPointer)
   }, [])
 
@@ -85,7 +85,8 @@ const GlowCard: React.FC<GlowCardProps> = ({
       backgroundAttachment: 'fixed',
       border: 'var(--border-size) solid var(--backup-border)',
       position: 'relative',
-      touchAction: 'none',
+      // pan-y keeps vertical page scrolling working when a finger starts on a card (touch-action: none froze scrolling on phones)
+      touchAction: 'pan-y',
     } as CSSProperties
 
     if (width !== undefined) styles.width = typeof width === 'number' ? `${width}px` : width

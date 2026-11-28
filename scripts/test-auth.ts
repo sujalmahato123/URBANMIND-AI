@@ -31,7 +31,8 @@ const cookieOf = (r: Response) => r.headers.getSetCookie().map((c) => c.split(';
 
 check('config endpoint (no Google)', ((await (await call('/api/auth/config')).json()) as { configured: boolean; google: boolean }).google === false)
 check('config with Google keys', ((await (await call('/api/auth/config', {}, { ...env, GOOGLE_CLIENT_ID: 'a', GOOGLE_CLIENT_SECRET: 'b' })).json()) as { google: boolean }).google === true)
-check('unconfigured server -> 503', (await call('/api/auth/get-session', {}, {})).status === 503)
+check('unconfigured server -> 503 for sign-in', (await call('/api/auth/sign-in/email', { body: { email: 'a@b.co', password: 'x'.repeat(10) } }, {})).status === 503)
+check('unconfigured get-session -> 200 null (no console spam)', await (async () => { const r = await call('/api/auth/get-session', {}, {}); return r.status === 200 && (await r.json()) === null })())
 
 const email = `user${Date.now()}@example.com`
 const up = await call('/api/auth/sign-up/email', { body: { name: 'Test User', email, password: 'correct-horse-battery' } })

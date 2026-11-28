@@ -126,16 +126,16 @@ export function DashboardLayout() {
               {zone.code} // {zone.kind}
             </span>
           </div>
-          <div className="flex items-center gap-space-md min-w-0">
+          <div className="flex items-center gap-space-sm sm:gap-space-md min-w-0">
           <ThemeToggle />
-          <label className="flex items-center gap-2 min-w-0">
+          <label className="flex items-center gap-2 min-w-0 shrink">
             <span className="hidden md:inline font-label-badge text-label-badge text-outline uppercase">Area</span>
-            <span className="relative">
+            <span className="relative block min-w-0">
               <select
                 value={zone.id}
                 onChange={(e) => setZoneId(e.target.value)}
                 aria-label="Select area"
-                className="appearance-none h-10 pl-4 pr-9 rounded-full bg-surface-container text-primary font-label-code text-label-code uppercase border border-outline-variant/40 hover:border-primary-container/50 focus:border-primary-container max-w-[210px] sm:max-w-none"
+                className="appearance-none h-10 pl-4 pr-9 w-full max-w-[8.75rem] sm:max-w-none text-ellipsis rounded-full bg-surface-container text-primary font-label-code text-label-code uppercase border border-outline-variant/40 hover:border-primary-container/50 focus:border-primary-container max-w-[210px] sm:max-w-none"
               >
                 {zones.map((z) => (
                   <option key={z.id} value={z.id} className="bg-surface-container-lowest">

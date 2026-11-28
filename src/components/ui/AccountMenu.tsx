@@ -78,6 +78,8 @@ export function AccountMenu() {
   const [outError, setOutError] = useState<string | null>(null)
   const menu = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const dlg = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   // 3D card: tilts toward the pointer and a soft light follows the cursor (disabled for reduced motion).
   const reduce = useReducedMotion()
   const mx = useMotionValue(0.5)
@@ -116,6 +118,33 @@ export function AccountMenu() {
       document.body.style.overflow = prev
     }
   }, [open, session])
+
+  // Keyboard users: focus the first field when the dialog (or a new step) appears, and give focus back to the profile button on close.
+  useEffect(() => {
+    if (!open || session) return
+    const t = setTimeout(() => dlg.current?.querySelector<HTMLElement>('input, button[type=submit]')?.focus(), 60)
+    return () => clearTimeout(t)
+  }, [open, session, view])
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (wasOpen.current && !open) trigger.current?.focus()
+    wasOpen.current = open
+  }, [open])
+
+  const trapTab = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab' || !dlg.current) return
+    const items = [...dlg.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null)
+    if (!items.length) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
 
   const go = (v: View, keepNotice = false) => {
     setView(v)
@@ -255,6 +284,7 @@ export function AccountMenu() {
   return (
     <div ref={menu} className="relative">
       <button
+        ref={trigger}
         type="button"
         onClick={() => {
           if (open) return close()
@@ -328,6 +358,8 @@ export function AccountMenu() {
               {/* soft floor shadow that makes the card look like it is floating above the page */}
               <div aria-hidden style={{ transform: 'translateZ(-60px)' }} className="pointer-events-none absolute left-6 right-6 -bottom-9 h-8 rounded-[50%] bg-black/70 blur-xl" />
               <motion.div
+                ref={dlg}
+                onKeyDown={trapTab}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Sign in or create an account"
@@ -345,13 +377,6 @@ export function AccountMenu() {
                 style={{ rotateX: reduce ? 0 : rx, rotateY: reduce ? 0 : ry, transformStyle: 'preserve-3d' }}
                 className="relative rounded-2xl bg-surface-container-low border border-[#22d3ee]/30 p-space-lg shadow-[0_60px_90px_-40px_rgba(34,211,238,0.4),0_40px_70px_-35px_rgba(0,0,0,0.95)]"
               >
-                {/* glass orbs that float in front of the card */}
-                {!reduce && (
-                  <>
-                    <motion.span aria-hidden className="pointer-events-none absolute -right-11 -top-11 hidden sm:block size-14 rounded-full bg-[radial-gradient(circle_at_30%_25%,#ffffff_0%,#22d3ee_28%,#2563eb_75%)] shadow-[0_18px_30px_-10px_rgba(37,99,235,0.8)]" style={{ transform: 'translateZ(70px)' }} animate={{ y: [0, -9, 0] }} transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }} />
-                    <motion.span aria-hidden className="pointer-events-none absolute -bottom-7 -left-9 hidden sm:block size-11 rounded-full bg-[radial-gradient(circle_at_30%_25%,#ffffff_0%,#6366f1_32%,#2563eb_80%)] shadow-[0_14px_24px_-10px_rgba(99,102,241,0.8)]" style={{ transform: 'translateZ(55px)' }} animate={{ y: [0, 8, 0] }} transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }} />
-                  </>
-                )}
                 {!reduce && <motion.div aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl" style={{ background: glow }} />}
                 <button type="button" onClick={close} aria-label="Close" style={{ transform: 'translateZ(50px)' }} className="absolute right-3 top-3 w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
                   <Icon name="close" size={20} />
