@@ -1,16 +1,36 @@
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { airHistory, airLatest, ingest, type Out } from './server/handlers.js'
+import { authHandler } from './server/auth-handler.js'
 
 /**
  * Serves /api/air, /api/air/history and /api/ingest in dev/preview with the same handlers the Vercel functions use.
  * Secrets come from .env.local on the server side only (no VITE_ prefix, never bundled).
  */
 function airApi(env: Record<string, string | undefined>): Plugin {
-  type Req = { url?: string; headers: Record<string, string | string[] | undefined> }
-  type Res = { statusCode: number; setHeader(k: string, v: string): void; end(b: string): void }
+  type Req = AsyncIterable<Uint8Array> & { url?: string; method?: string; headers: Record<string, string | string[] | undefined> }
+  type Res = { statusCode: number; setHeader(k: string, v: string | string[]): void; end(b: string | Uint8Array): void }
   const handler = (async (req: Req, res: Res, next: () => void) => {
     const url = new URL(req.url ?? '/', 'http://localhost')
+    if (url.pathname.startsWith('/api/auth')) {
+      // Convert the Node request into a Web Request for Better Auth, then stream the Response back.
+      const headers = new Headers()
+      for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v)
+      const method = req.method ?? 'GET'
+      let body: Uint8Array | undefined
+      if (method !== 'GET' && method !== 'HEAD') {
+        const chunks: Uint8Array[] = []
+        for await (const c of req) chunks.push(c)
+        body = Uint8Array.from(chunks.flatMap((c) => [...c]))
+      }
+      const origin = `http://${headers.get('host') ?? 'localhost:5173'}`
+      const resp = await authHandler(new Request(origin + (req.url ?? '/'), { method, headers, body }), env)
+      res.statusCode = resp.status
+      resp.headers.forEach((v, k) => k !== 'set-cookie' && res.setHeader(k, v))
+      const cookies = resp.headers.getSetCookie()
+      if (cookies.length) res.setHeader('set-cookie', cookies)
+      return res.end(new Uint8Array(await resp.arrayBuffer()))
+    }
     let out: Out
     if (url.pathname === '/api/air') out = await airLatest(env)
     else if (url.pathname === '/api/air/history') out = await airHistory(env, url.searchParams)

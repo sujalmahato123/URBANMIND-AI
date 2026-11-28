@@ -9,11 +9,14 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "db:migrate": "tsx --env-file=.env.local scripts/migrate.ts",
-    "test:air": "tsx --env-file=.env.local scripts/test-air.ts"
+    "test:air": "tsx --env-file=.env.local scripts/test-air.ts",
+    "ingest": "tsx --env-file=.env.local scripts/ingest.ts",
+    "test:auth": "tsx scripts/test-auth.ts"
   },
   "dependencies": {
     "@react-three/drei": "^9.117.0",
     "@react-three/fiber": "^8.17.10",
+    "better-auth": "^1.7.29",
     "framer-motion": "^11.15.0",
     "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
@@ -28,6 +31,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
     "@types/leaflet": "^1.9.15",
     "@types/pg": "^8.23.1",
     "@types/react": "^18.3.12",

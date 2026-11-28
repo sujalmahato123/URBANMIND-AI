@@ -23,7 +23,7 @@ check('database opens', !!db)
 // --- migrations
 const first = await migrate(db)
 const second = await migrate(db)
-check('migration applies once', first.length === 1 && second.length === 0, `first=${first} second=${second.length}`)
+check('migrations apply once (air + auth tables)', first.length >= 1 && first[0] === '001_air_observations.sql' && second.length === 0, `first=${first} second=${second.length}`)
 
 // --- stub feed
 const rec = (station: string, pollutant: string, avg: string, last = '28-11-2026 01:00:00', lat = '22.5367507', lng = '88.3638022') => ({

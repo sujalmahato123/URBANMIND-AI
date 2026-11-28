@@ -27,9 +27,9 @@ Table `air_observations`: `id, station_id, station_name, city, latitude, longitu
 Station ids are `cpcb-<slug of CPCB station name>`, e.g. `cpcb-ballygunge-kolkata-wbpcb`. Stations are discovered from the feed on every request; coordinates outside the Kolkata region are stored as NULL.
 
 ## Scheduling
-The feed updates hourly. **data.gov.in refuses connections from Vercel's servers** (`ECONNREFUSED` observed from the production function), so ingestion runs from GitHub Actions instead: `.github/workflows/ingest.yml` runs `scripts/ingest.ts` every hour (minute 7) and writes straight to Postgres. Add these repository secrets (Settings > Secrets and variables > Actions): `DATA_GOV_IN_API_KEY`, `DATABASE_URL`. Run it once by hand from the Actions tab (workflow_dispatch) to confirm the runner can reach data.gov.in.
+The feed updates hourly. **data.gov.in refuses connections from cloud servers**: `ECONNREFUSED` was observed from both Vercel and GitHub Actions runners, while it works from a home connection. So hourly ingestion runs on the developer's Mac via launchd (`~/Library/LaunchAgents/com.urbanmind.ingest.plist`, every 3600 s, runs `npm run ingest`, logs to `~/Library/Logs/urbanmind-ingest.log`). It only runs while the Mac is on and online; hours missed while it sleeps simply stay as gaps in the charts.
 
-Vercel Cron is not used: the Hobby plan allows one run per day ([docs](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)) and the Vercel function cannot reach the feed anyway. `/api/ingest` remains available (Bearer `CRON_SECRET`) for environments that can reach the feed.
+`.github/workflows/ingest.yml` exists but is **disabled** (it fails with ECONNREFUSED). Re-enable it with `gh workflow enable ingest.yml` if data.gov.in ever allows cloud access. `/api/ingest` (Bearer `CRON_SECRET`) is likewise only useful where the feed is reachable.
 
 When the live feed is unreachable, `GET /api/air` serves the latest stored readings (`fromStore: true`, with their original observation timestamps and a sanitised `feedError`) so the page still shows real data, clearly labelled.
 

@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { RandomLetterSwap } from '@/components/ui/random-letter-swap'
-import { Icon } from '../ui/Icon'
+import { AccountMenu } from '../ui/AccountMenu'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { EASE } from '../../lib/motion'
 
@@ -86,9 +86,7 @@ export function LandingHeader() {
           >
             Launch Console
           </Link>
-          <Link to="/dashboard" aria-label="Open console" className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-            <Icon name="person" size={18} className="text-on-primary" />
-          </Link>
+          <AccountMenu />
         </div>
       </div>
     </motion.header>
