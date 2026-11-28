@@ -320,12 +320,13 @@ export function AccountMenu() {
               >
               <motion.div
                 aria-hidden
+                style={{ transform: 'translateZ(-90px) scale(1.12)' }}
                 className="pointer-events-none absolute -inset-4 rounded-[2.2rem] bg-[conic-gradient(from_20deg,#22d3ee,#2563eb,#6366f1,#22d3ee)] blur-2xl"
                 animate={reduce ? { opacity: 0.22 } : { opacity: [0.16, 0.4, 0.16] }}
                 transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
               />
               {/* soft floor shadow that makes the card look like it is floating above the page */}
-              <div aria-hidden className="pointer-events-none absolute left-6 right-6 -bottom-9 h-8 rounded-[50%] bg-black/70 blur-xl" />
+              <div aria-hidden style={{ transform: 'translateZ(-60px)' }} className="pointer-events-none absolute left-6 right-6 -bottom-9 h-8 rounded-[50%] bg-black/70 blur-xl" />
               <motion.div
                 role="dialog"
                 aria-modal="true"
