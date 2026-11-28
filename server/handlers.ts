@@ -1,7 +1,8 @@
 import { timingSafeEqual } from 'node:crypto'
-import { fetchKolkata, getAirLatest, SOURCE } from './air.js'
+import { getAirLatest, SOURCE } from './air.js'
 import { getDb } from './db.js'
-import { countHours, getHistory, insertObservations, stats } from './store.js'
+import { countHours, getHistory, latestStations } from './store.js'
+import { runIngest } from './ingest.js'
 import { forecastReadiness, NAQI_UNAVAILABLE } from './readiness.js'
 
 export type Env = Record<string, string | undefined>
@@ -13,11 +14,21 @@ export interface Out {
 const apiKey = (env: Env) => env.DATA_GOV_IN_API_KEY || env.DATA_GOV_IN_API
 const err = (status: number, error: string): Out => ({ status, body: { ok: false, status, error } })
 
-/** GET /api/air — latest real reading per Kolkata station, straight from the CPCB feed. */
+/** GET /api/air — latest real reading per Kolkata station from the CPCB feed; falls back to the latest stored readings if the feed is unreachable. */
 export async function airLatest(env: Env, fetchImpl?: typeof fetch): Promise<Out> {
   const out = await getAirLatest(apiKey(env), fetchImpl)
-  if (!out.ok) return { status: out.status, body: out }
-  return { status: 200, body: out, headers: { 'cache-control': 'public, s-maxage=300, stale-while-revalidate=600' } }
+  if (out.ok) return { status: 200, body: out, headers: { 'cache-control': 'public, s-maxage=300, stale-while-revalidate=600' } }
+  try {
+    const db = await getDb(env)
+    const stations = db ? await latestStations(db) : []
+    if (stations.length > 0) {
+      const body = { ok: true, source: `${SOURCE} — stored copy`, fetchedAt: new Date().toISOString(), stations, aqi: null, fromStore: true, feedError: out.error }
+      return { status: 200, body, headers: { 'cache-control': 'public, s-maxage=60' } }
+    }
+  } catch {
+    /* fall through to the feed error */
+  }
+  return { status: out.status, body: out }
 }
 
 const STATION_RE = /^cpcb-[a-z0-9-]{1,100}$/
@@ -68,12 +79,7 @@ export async function ingest(env: Env, authHeader: string | undefined, fetchImpl
     return err(503, 'Database connection failed.')
   }
   if (!db) return err(503, 'Database is not configured.')
-  const feed = await fetchKolkata(apiKey(env), fetchImpl)
-  if (!feed.ok) return { status: feed.status === 500 ? 500 : 502, body: { ok: false, error: feed.error, upstreamStatus: feed.status } }
-  try {
-    const inserted = await insertObservations(db, feed.observations)
-    return { status: 200, body: { ok: true, fetched: feed.observations.length, inserted, duplicates: feed.observations.length - inserted, skippedInvalid: feed.skipped, stations: feed.stations.length, totals: await stats(db) } }
-  } catch {
-    return err(500, 'Could not store observations.')
-  }
+  const r = await runIngest(db, apiKey(env), fetchImpl)
+  if (!r.ok) return { status: r.upstreamStatus === 500 ? 500 : r.upstreamStatus ? 502 : 500, body: r }
+  return { status: 200, body: r }
 }

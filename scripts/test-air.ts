@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { getDb } from '../server/db.js'
 import { airHistory, airLatest, ingest } from '../server/handlers.js'
 import { insertObservations } from '../server/store.js'
+import { runIngest } from '../server/ingest.js'
 import { migrate } from './migrate.js'
 import { stationIdOf, type Observation } from '../server/air.js'
 
@@ -86,6 +87,17 @@ check('network error is sanitised', e1.status === 502 && !JSON.stringify(e1.body
 check('upstream 403 passes status, no key', e2.status === 403 && !JSON.stringify(e2.body).includes(key))
 check('missing key reported', e3.status === 500)
 check('empty feed -> clear error', (await airLatest({ DATA_GOV_IN_API_KEY: key }, feed([]))).status === 502)
+
+// --- fallback to stored readings when the feed is unreachable
+const fb = await airLatest({ ...env, DATA_GOV_IN_API_KEY: key }, failFetch)
+const fbBody = fb.body as { ok: boolean; fromStore?: boolean; feedError?: string; stations: { name: string; pm25: number | null }[] }
+check('feed down + stored data -> 200 from store', fb.status === 200 && fbBody.fromStore === true && fbBody.stations.length > 0, `stations=${fbBody.stations?.length}`)
+check('fallback reports sanitised feed error, no key', !JSON.stringify(fb.body).includes(key) && !!fbBody.feedError)
+check('feed down + no database -> 502', (await airLatest({ DATA_GOV_IN_API_KEY: key }, failFetch)).status === 502)
+const viaScript = await runIngest(db, undefined)
+check('runIngest without key fails cleanly', viaScript.ok === false)
+const emptyDb = (await airLatest({ DATA_GOV_IN_API_KEY: key, PGLITE_DIR: join(dir, 'empty') }, failFetch)).status
+check('feed down + empty database -> 502', emptyDb === 502)
 
 // --- real feed (optional)
 const realKey = process.env.DATA_GOV_IN_API_KEY || process.env.DATA_GOV_IN_API

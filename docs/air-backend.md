@@ -20,24 +20,18 @@ Table `air_observations`: `id, station_id, station_name, city, latitude, longitu
 ## Endpoints
 | Endpoint | Auth | Description |
 |---|---|---|
-| `GET /api/air` | none | Latest real PM2.5/PM10 per Kolkata station, live from the feed. `aqi` is always `null` |
+| `GET /api/air` | none | Latest real PM2.5/PM10 per Kolkata station from the feed, or the latest stored copy (`fromStore`) if the feed is unreachable. `aqi` is always `null` |
 | `GET /api/air/history?station=<id>&hours=12\|24\|48` | none | Stored real observations only (gaps stay gaps), plus `naqi` and `forecast` availability flags |
 | `GET /api/ingest` | `Authorization: Bearer $CRON_SECRET` | Fetch the feed, validate, insert new rows, report `{fetched, inserted, duplicates, skippedInvalid}` |
 
 Station ids are `cpcb-<slug of CPCB station name>`, e.g. `cpcb-ballygunge-kolkata-wbpcb`. Stations are discovered from the feed on every request; coordinates outside the Kolkata region are stored as NULL.
 
 ## Scheduling
-The feed updates hourly. Vercel Cron on the **Hobby plan runs at most once per day**; hourly needs Pro ([docs](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)). No cron is configured in `vercel.json`, so nothing runs silently at a lower frequency. Free hourly alternative: a GitHub Actions schedule calling the endpoint:
-```yaml
-# .github/workflows/ingest.yml
-on: { schedule: [{ cron: '7 * * * *' }], workflow_dispatch: {} }
-jobs:
-  ingest:
-    runs-on: ubuntu-latest
-    steps:
-      - run: curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" https://urbanmind-ai-kdkj.vercel.app/api/ingest
-```
-(add `CRON_SECRET` as a repository secret with the same value as in Vercel). On Pro, add `"crons": [{ "path": "/api/ingest", "schedule": "7 * * * *" }]` to `vercel.json`; Vercel sends the secret automatically.
+The feed updates hourly. **data.gov.in refuses connections from Vercel's servers** (`ECONNREFUSED` observed from the production function), so ingestion runs from GitHub Actions instead: `.github/workflows/ingest.yml` runs `scripts/ingest.ts` every hour (minute 7) and writes straight to Postgres. Add these repository secrets (Settings > Secrets and variables > Actions): `DATA_GOV_IN_API_KEY`, `DATABASE_URL`. Run it once by hand from the Actions tab (workflow_dispatch) to confirm the runner can reach data.gov.in.
+
+Vercel Cron is not used: the Hobby plan allows one run per day ([docs](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)) and the Vercel function cannot reach the feed anyway. `/api/ingest` remains available (Bearer `CRON_SECRET`) for environments that can reach the feed.
+
+When the live feed is unreachable, `GET /api/air` serves the latest stored readings (`fromStore: true`, with their original observation timestamps and a sanitised `feedError`) so the page still shows real data, clearly labelled.
 
 ## AQI and forecasting
 - Overall NAQI is **unavailable** by design (`server/readiness.ts`): it needs the official pollutant set and averaging rules, and only PM is collected. A PM sub-index is not labelled as AQI.

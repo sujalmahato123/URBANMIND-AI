@@ -1,5 +1,5 @@
 import type { Db } from './db.js'
-import { POLLUTANTS, type Observation } from './air.js'
+import { POLLUTANTS, type LiveStation, type Observation } from './air.js'
 
 /** Inserts observations; duplicates (station, pollutant, observed_at) are ignored. Returns how many rows were new. */
 export async function insertObservations(db: Db, obs: Observation[]): Promise<number> {
@@ -63,4 +63,23 @@ export async function stats(db: Db): Promise<{ total: number; stations: number; 
 export async function countHours(db: Db, stationId: string): Promise<number> {
   const r = await db.query<{ n: string }>(`SELECT count(DISTINCT observed_at) AS n FROM air_observations WHERE station_id = $1`, [stationId])
   return Number(r.rows[0]?.n ?? 0)
+}
+
+/** Latest stored PM2.5/PM10 per station, shaped like the live feed result (used when the feed is unreachable). */
+export async function latestStations(db: Db): Promise<LiveStation[]> {
+  const r = await db.query<{ station_id: string; station_name: string; latitude: number | null; longitude: number | null; pollutant: string; value: number; observed_at: Date | string }>(
+    `SELECT DISTINCT ON (station_id, pollutant) station_id, station_name, latitude, longitude, pollutant, value, observed_at
+     FROM air_observations WHERE pollutant = ANY($1) ORDER BY station_id, pollutant, observed_at DESC`,
+    [[...POLLUTANTS]],
+  )
+  const m = new Map<string, LiveStation>()
+  for (const x of r.rows) {
+    const ts = new Date(x.observed_at).toISOString()
+    const st = m.get(x.station_id) ?? { stationId: x.station_id, name: x.station_name.split(',')[0].trim(), rawName: x.station_name, lat: x.latitude, lng: x.longitude, pm25: null, pm10: null, pm25Ts: null, pm10Ts: null, ts: null }
+    if (x.pollutant === 'PM2.5') [st.pm25, st.pm25Ts] = [Number(x.value), ts]
+    else [st.pm10, st.pm10Ts] = [Number(x.value), ts]
+    st.ts = [st.pm25Ts, st.pm10Ts].filter((v): v is string => !!v).sort().pop() ?? null
+    m.set(x.station_id, st)
+  }
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name))
 }

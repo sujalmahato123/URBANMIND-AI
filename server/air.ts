@@ -53,6 +53,10 @@ export interface AirLatestOk {
   stations: LiveStation[]
   /** Overall AQI is not published by this feed and is not derived here. */
   aqi: null
+  /** True when the live feed was unreachable and these are the latest readings stored in the database. */
+  fromStore?: boolean
+  /** Sanitised reason the live feed was not used (only with fromStore). */
+  feedError?: string
 }
 export interface AirErr {
   ok: false

@@ -203,7 +203,7 @@ export default function Air() {
                     />
                     <p className="font-label-code text-label-code text-on-surface-variant mt-3">
                       {liveSt
-                        ? `${liveSt.rawName} · PM₂.₅ ${fmt(liveSt.pm25)} µg/m³ · PM₁₀ ${fmt(liveSt.pm10)} µg/m³ (hourly average) · observed ${liveSt.ts ? fmtIST(liveSt.ts) : 'time unavailable'} · overall AQI unavailable. Source: ${liveRes.data?.source}. Stations marked Simulated show demo values.`
+                        ? `${liveSt.rawName} · PM₂.₅ ${fmt(liveSt.pm25)} µg/m³ · PM₁₀ ${fmt(liveSt.pm10)} µg/m³ (hourly average) · observed ${liveSt.ts ? fmtIST(liveSt.ts) : 'time unavailable'} · overall AQI unavailable. Source: ${liveRes.data?.source}.${liveRes.data?.fromStore ? ' Live feed unreachable right now; showing the latest stored reading.' : ''} Stations marked Simulated show demo values.`
                         : `${simSt.name} · ${latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}. Simulated values.`}
                     </p>
                   </Panel>
