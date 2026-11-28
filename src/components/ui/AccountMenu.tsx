@@ -75,6 +75,8 @@ export function AccountMenu() {
   const [outBusy, setOutBusy] = useState(false)
   const [outError, setOutError] = useState<string | null>(null)
   const menu = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; right: number }>({ top: 56, right: 16 })
 
   useEffect(() => {
     fetch('/api/auth/config')
@@ -92,7 +94,7 @@ export function AccountMenu() {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    const onDown = (e: MouseEvent) => session && !menu.current?.contains(e.target as Node) && setOpen(false)
+    const onDown = (e: MouseEvent) => session && !menu.current?.contains(e.target as Node) && !panel.current?.contains(e.target as Node) && setOpen(false)
     document.addEventListener('keydown', onKey)
     document.addEventListener('mousedown', onDown)
     const prev = document.body.style.overflow
@@ -243,7 +245,12 @@ export function AccountMenu() {
     <div ref={menu} className="relative">
       <button
         type="button"
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => {
+          if (open) return close()
+          const r = menu.current?.getBoundingClientRect()
+          if (r) setPos({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
+          setOpen(true)
+        }}
         aria-label={session ? 'Account menu' : 'Sign in'}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -260,8 +267,11 @@ export function AccountMenu() {
         )}
       </button>
 
-      {open && session && (
-        <div role="dialog" aria-label="Account" className="absolute right-0 top-11 w-[19rem] max-w-[calc(100vw-2rem)] rounded-xl bg-surface-container-low border border-outline-variant p-space-md shadow-xl flex flex-col gap-space-sm">
+      {open &&
+        session &&
+        // Portal + fixed position: the header is only 80px tall and the page content below it would otherwise cover (and block clicks on) the lower part of the menu.
+        createPortal(
+          <div ref={panel} role="dialog" aria-label="Account" style={{ top: pos.top, right: pos.right }} className="fixed z-[70] w-[19rem] max-w-[calc(100vw-1rem)] rounded-xl bg-surface-container-low border border-outline-variant p-space-md shadow-xl flex flex-col gap-space-sm">
           <div>
             <p className="font-body-md text-body-md text-on-surface font-semibold truncate">{session.user.name}</p>
             <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{session.user.email}</p>
@@ -278,7 +288,9 @@ export function AccountMenu() {
             {outBusy ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
-      )}
+      ,
+          document.body,
+        )}
 
       {open &&
         !session &&
