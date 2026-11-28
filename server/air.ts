@@ -96,6 +96,13 @@ const num = (s: string | undefined): number | null => {
 const coord = (lat: number | null, lng: number | null): [number, number] | [null, null] =>
   lat !== null && lng !== null && lat > 22 && lat < 23.2 && lng > 87.9 && lng < 88.8 ? [lat, lng] : [null, null]
 
+/** Only a short upper-case error code (e.g. ECONNRESET) is exposed, never the message, URL or key. */
+function errorCode(e: unknown): string {
+  const x = e as { code?: unknown; cause?: { code?: unknown }; name?: unknown }
+  const raw = [x?.cause?.code, x?.code, x?.name].find((v) => typeof v === 'string') as string | undefined
+  return raw && /^[A-Za-z_0-9]{3,40}$/.test(raw) ? `: ${raw}` : ''
+}
+
 /** Fetches the feed and normalises it. Never throws; errors are sanitised (no key, no URL). */
 export async function fetchKolkata(apiKey: string | undefined, fetchImpl: typeof fetch = fetch): Promise<FeedResult | AirErr> {
   if (!apiKey) return { ok: false, status: 500, error: 'Server is missing the data.gov.in API key.' }
@@ -107,8 +114,8 @@ export async function fetchKolkata(apiKey: string | undefined, fetchImpl: typeof
   let res: Response
   try {
     res = await fetchImpl(url, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json' } })
-  } catch {
-    return { ok: false, status: 502, error: 'Could not reach the data.gov.in feed (network error or timeout).' }
+  } catch (e) {
+    return { ok: false, status: 502, error: `Could not reach the data.gov.in feed (network error or timeout${errorCode(e)}).` }
   }
   if (!res.ok) return { ok: false, status: res.status, error: `data.gov.in responded with HTTP ${res.status}.` }
   let body: { status?: string; message?: string; records?: FeedRecord[] }
