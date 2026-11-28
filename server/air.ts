@@ -1,55 +1,112 @@
 /**
  * Server-side CPCB air-quality reader (data.gov.in "Real time Air Quality Index from various locations").
- * Runs only on the server: the API key is passed in by the caller and is never returned,
- * logged, or placed in any error message.
+ * Server only: the API key is passed in by the caller and is never returned, logged, or put in an error message.
  */
 const RESOURCE_ID = '3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69'
 const ENDPOINT = `https://api.data.gov.in/resource/${RESOURCE_ID}`
-/** The one verified station wired to the UI (maps to the existing `ballygunge` area / `ballygunge-aq`). */
-const STATION = { feedName: 'Ballygunge, Kolkata - WBPCB', stationId: 'ballygunge-aq', name: 'Ballygunge, Kolkata - WBPCB' }
+export const SOURCE = 'CPCB via data.gov.in (Real time Air Quality Index from various locations)'
+export const CITY = 'Kolkata'
+/** Pollutants this backend stores and serves. Only these two are verified for the UI; extend deliberately. */
+export const POLLUTANTS = ['PM2.5', 'PM10'] as const
+export type Pollutant = (typeof POLLUTANTS)[number]
+/** The feed does not state units; CPCB publishes particulate matter in µg/m³. */
+export const UNIT: Record<Pollutant, string> = { 'PM2.5': 'µg/m³', PM10: 'µg/m³' }
+/** Readings above this are treated as instrument errors and dropped (CPCB itself excludes absurd values). */
+const MAX_PLAUSIBLE = 1000
 
-export interface AirApiOk {
+export interface Observation {
+  stationId: string
+  stationName: string
+  city: string
+  latitude: number | null
+  longitude: number | null
+  pollutant: Pollutant
+  value: number
+  minValue: number | null
+  maxValue: number | null
+  unit: string
+  source: string
+  /** ISO-8601 with +05:30 offset: the upstream observation time. */
+  observedAt: string
+}
+
+export interface LiveStation {
+  stationId: string
+  /** Short display name, e.g. "Ballygunge". */
+  name: string
+  /** Name exactly as published by CPCB. */
+  rawName: string
+  lat: number | null
+  lng: number | null
+  pm25: number | null
+  pm10: number | null
+  pm25Ts: string | null
+  pm10Ts: string | null
+  /** Latest of the two timestamps. */
+  ts: string | null
+}
+
+export interface AirLatestOk {
   ok: true
   source: string
-  stationId: string
-  station: string
-  ts: string
-  pm25: number
-  pm10: number
-  /** Overall AQI is not published by this feed. */
+  fetchedAt: string
+  stations: LiveStation[]
+  /** Overall AQI is not published by this feed and is not derived here. */
   aqi: null
-  history: null
-  note: string
 }
-export interface AirApiErr {
+export interface AirErr {
   ok: false
   status: number
   error: string
 }
+export interface FeedResult {
+  ok: true
+  observations: Observation[]
+  stations: LiveStation[]
+  skipped: number
+}
 
 interface FeedRecord {
   station?: string
+  city?: string
   last_update?: string
+  latitude?: string
+  longitude?: string
   pollutant_id?: string
+  min_value?: string
+  max_value?: string
   avg_value?: string
 }
 
 /** "28-11-2026 01:00:00" (IST) -> "2026-11-28T01:00:00+05:30" */
-function istToIso(s: string): string | null {
+export function istToIso(s: string): string | null {
   const m = /^(\d{2})-(\d{2})-(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(s)
-  return m ? `${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:${m[6]}+05:30` : null
+  if (!m) return null
+  const iso = `${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:${m[6]}+05:30`
+  return Number.isNaN(Date.parse(iso)) ? null : iso
 }
+export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+export const stationIdOf = (rawName: string) => `cpcb-${slugify(rawName)}`
+const num = (s: string | undefined): number | null => {
+  if (s === undefined || s === null || s === '' || s === 'NA') return null
+  const n = Number(s)
+  return Number.isFinite(n) ? n : null
+}
+/** Only accept coordinates that fall inside the Kolkata region; otherwise treat them as unverified. */
+const coord = (lat: number | null, lng: number | null): [number, number] | [null, null] =>
+  lat !== null && lng !== null && lat > 22 && lat < 23.2 && lng > 87.9 && lng < 88.8 ? [lat, lng] : [null, null]
 
-export async function getAirReading(apiKey: string | undefined): Promise<AirApiOk | AirApiErr> {
+/** Fetches the feed and normalises it. Never throws; errors are sanitised (no key, no URL). */
+export async function fetchKolkata(apiKey: string | undefined, fetchImpl: typeof fetch = fetch): Promise<FeedResult | AirErr> {
   if (!apiKey) return { ok: false, status: 500, error: 'Server is missing the data.gov.in API key.' }
   const url = new URL(ENDPOINT)
   url.searchParams.set('api-key', apiKey)
   url.searchParams.set('format', 'json')
   url.searchParams.set('limit', '500')
-  url.searchParams.set('filters[city]', 'Kolkata')
+  url.searchParams.set('filters[city]', CITY)
   let res: Response
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json' } })
+    res = await fetchImpl(url, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json' } })
   } catch {
     return { ok: false, status: 502, error: 'Could not reach the data.gov.in feed (network error or timeout).' }
   }
@@ -61,25 +118,48 @@ export async function getAirReading(apiKey: string | undefined): Promise<AirApiO
     return { ok: false, status: 502, error: 'data.gov.in returned a non-JSON response.' }
   }
   if (body.status === 'error') return { ok: false, status: 502, error: `data.gov.in error: ${String(body.message ?? 'unknown').slice(0, 80)}` }
-  const rows = (body.records ?? []).filter((r) => r.station === STATION.feedName)
-  const val = (p: string) => {
-    const r = rows.find((x) => x.pollutant_id === p)
-    const n = r?.avg_value === undefined ? NaN : Number(r.avg_value)
-    return r && Number.isFinite(n) ? { n, ts: istToIso(r.last_update ?? '') } : null
+
+  const observations: Observation[] = []
+  const stations = new Map<string, LiveStation>()
+  let skipped = 0
+  for (const r of body.records ?? []) {
+    const rawName = r.station?.trim()
+    const pollutant = POLLUTANTS.find((p) => p === r.pollutant_id)
+    if (!rawName || !pollutant || (r.city && r.city !== CITY)) continue
+    const value = num(r.avg_value)
+    const observedAt = istToIso(r.last_update ?? '')
+    if (value === null || value < 0 || value > MAX_PLAUSIBLE || !observedAt) {
+      skipped++
+      continue
+    }
+    const [lat, lng] = coord(num(r.latitude), num(r.longitude))
+    const stationId = stationIdOf(rawName)
+    observations.push({
+      stationId,
+      stationName: rawName,
+      city: CITY,
+      latitude: lat,
+      longitude: lng,
+      pollutant,
+      value,
+      minValue: num(r.min_value),
+      maxValue: num(r.max_value),
+      unit: UNIT[pollutant],
+      source: SOURCE,
+      observedAt,
+    })
+    const st = stations.get(stationId) ?? { stationId, name: rawName.split(',')[0].trim(), rawName, lat, lng, pm25: null, pm10: null, pm25Ts: null, pm10Ts: null, ts: null }
+    if (pollutant === 'PM2.5') [st.pm25, st.pm25Ts] = [value, observedAt]
+    else [st.pm10, st.pm10Ts] = [value, observedAt]
+    st.ts = [st.pm25Ts, st.pm10Ts].filter((x): x is string => !!x).sort().pop() ?? null
+    stations.set(stationId, st)
   }
-  const pm25 = val('PM2.5')
-  const pm10 = val('PM10')
-  if (!pm25 || !pm10 || !pm25.ts) return { ok: false, status: 502, error: `No usable PM2.5/PM10 readings for ${STATION.feedName} in the feed.` }
-  return {
-    ok: true,
-    source: 'CPCB via data.gov.in (Real time Air Quality Index from various locations)',
-    stationId: STATION.stationId,
-    station: STATION.name,
-    ts: pm25.ts,
-    pm25: pm25.n,
-    pm10: pm10.n,
-    aqi: null,
-    history: null,
-    note: 'Hourly average. Overall AQI and historical readings are not provided by this feed.',
-  }
+  return { ok: true, observations, stations: [...stations.values()].sort((a, b) => a.name.localeCompare(b.name)), skipped }
+}
+
+export async function getAirLatest(apiKey: string | undefined, fetchImpl: typeof fetch = fetch): Promise<AirLatestOk | AirErr> {
+  const r = await fetchKolkata(apiKey, fetchImpl)
+  if (!r.ok) return r
+  if (r.stations.length === 0) return { ok: false, status: 502, error: 'No usable PM2.5/PM10 readings for Kolkata in the feed.' }
+  return { ok: true, source: SOURCE, fetchedAt: new Date().toISOString(), stations: r.stations, aqi: null }
 }

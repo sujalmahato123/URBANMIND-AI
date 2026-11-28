@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { AirLatestOk, LiveStation } from '../../server/air'
+import type { HistoryPoint } from '../../server/store'
 import { PointMap } from '../components/dashboard/PointMap'
 import { DataState, EmptyNote, KpiGrid, LocationList, PageHeader, Panel, Segmented, SeriesKey, Toggle, CHART, STATUS_COLOR, chartTooltipStyle } from '../components/dashboard/ui'
 import { useCity } from '../context/CityContext'
@@ -8,8 +10,7 @@ import { LAYERS, aqiStatus } from '../lib/scales'
 import { chartRows, hasData } from '../lib/series'
 import { fmtIST } from '../lib/time'
 import { api } from '../services/api'
-import type { AirApiErr, AirApiOk } from '../../server/air'
-import type { Kpi } from '../services/types'
+import type { Kpi, Reading, Status } from '../services/types'
 
 type Pol = 'pm25' | 'pm10'
 const LABEL: Record<Pol, string> = { pm25: 'PM₂.₅', pm10: 'PM₁₀' }
@@ -20,19 +21,75 @@ const WINDOWS = [
   { value: '24', label: '24h' },
   { value: '48', label: '48h' },
 ]
+/** Existing demo zones that correspond to a real CPCB station (matched by station name). */
+const ZONE_LIVE: Record<string, string> = { ballygunge: 'cpcb-ballygunge-kolkata-wbpcb' }
+
+interface HistoryOk {
+  ok: true
+  count: number
+  readings: HistoryPoint[]
+  forecast: { available: boolean; observedHours: number; requiredHours: number }
+}
+type HistoryState = HistoryOk | { ok: false; error: string }
+
+async function fetchHistory(station: string, hours: string): Promise<HistoryState> {
+  try {
+    const r = await fetch(`/api/air/history?station=${encodeURIComponent(station)}&hours=${hours}`)
+    const j = (await r.json()) as HistoryState
+    return j.ok ? j : { ok: false, error: j.error || `HTTP ${r.status}` }
+  } catch {
+    return { ok: false, error: 'network error' }
+  }
+}
+
+/** Hourly slots (IST hour boundaries) ending now. Slots without a stored observation stay null: no interpolation. */
+function liveReadings(points: HistoryPoint[], hours: number): Reading[] {
+  const HOUR = 3600_000
+  const OFFSET = 1800_000 // IST is UTC+5:30, so IST hour boundaries fall on :30 UTC
+  const last = Math.floor((Date.now() - OFFSET) / HOUR) * HOUR + OFFSET
+  const first = last - hours * HOUR
+  const slots: Reading[] = Array.from({ length: hours + 1 }, (_, i) => ({ ts: new Date(first + i * HOUR).toISOString(), kind: 'observed', values: { pm25: null, pm10: null } }))
+  for (const p of points) {
+    const idx = Math.round((new Date(p.ts).getTime() - first) / HOUR)
+    if (idx >= 0 && idx <= hours) slots[idx].values = { pm25: p.pm25, pm10: p.pm10 }
+  }
+  return slots
+}
+
+const pmStatus = (pol: Pol, v: number | null): Status | 'missing' =>
+  v === null ? 'missing' : pol === 'pm25' ? (v > 90 ? 'critical' : v > 60 ? 'watch' : 'optimal') : v > 250 ? 'critical' : v > 100 ? 'watch' : 'optimal'
+const fmt = (v: number | null) => (v === null ? '—' : String(v))
 
 export default function Air() {
   const { zone, setZoneId } = useCity()
   const [hours, setHours] = useState('24')
   const [pol, setPol] = useState<Pol>('pm25')
   const [showLimit, setShowLimit] = useState(true)
+  const [liveSel, setLiveSel] = useState<string | null>(null)
   const stations = useAsync(() => api.listAirStations(), [])
   const stationId = `${zone.id}-aq`
-  // Real CPCB reading (server-side /api/air). Any failure resolves to null and the page keeps its simulated data.
-  const liveRes = useAsync(() => fetch('/api/air').then((r) => (r.ok ? (r.json() as Promise<AirApiOk | AirApiErr>) : null)).catch(() => null), [])
-  const live = liveRes.data && liveRes.data.ok ? liveRes.data : null
   // Flow a backend will mirror: station selection -> latest readings -> historical series.
   const detail = useAsync(() => Promise.all([api.getAirLatest(stationId), api.getAirHistory(stationId, Number(hours))]), [stationId, hours])
+
+  // Real CPCB readings (server-side /api/air). Any failure resolves to null and the page keeps its simulated stations.
+  const liveRes = useAsync(() => fetch('/api/air').then((r) => (r.ok ? (r.json() as Promise<AirLatestOk>) : null)).catch(() => null), [])
+  const liveStations: LiveStation[] = liveRes.data?.stations ?? []
+  useEffect(() => setLiveSel(null), [zone.id])
+  const zoneLiveId = ZONE_LIVE[zone.id]
+  const liveSt = liveStations.find((s) => s.stationId === (liveSel ?? zoneLiveId)) ?? null
+  // Stored real history for the selected live station.
+  const histLive = useAsync<HistoryState | null>(() => (liveSt ? fetchHistory(liveSt.stationId, hours) : Promise.resolve(null)), [liveSt?.stationId, hours])
+
+  const selectStation = (id: string, simAreaId?: string) => {
+    if (id.startsWith('cpcb-')) {
+      setLiveSel(id)
+      const z = Object.keys(ZONE_LIVE).find((k) => ZONE_LIVE[k] === id)
+      if (z) setZoneId(z)
+    } else {
+      setLiveSel(null)
+      setZoneId(simAreaId ?? zone.id)
+    }
+  }
 
   return (
     <>
@@ -43,28 +100,43 @@ export default function Air() {
         {(sd) => (
           <DataState state={detail}>
             {([simLatest, hist]) => {
-              const st = sd.stations.find((s) => s.id === hist.stationId) ?? sd.stations[0]
-              const isLive = live !== null && st.id === live.stationId
-              // Live station: only PM, timestamp and source are real. Overall AQI and history are unavailable from the feed.
-              const latest = isLive ? { ...simLatest, ts: live.ts, aqi: null, category: null, pm25: live.pm25, pm10: live.pm10 } : simLatest
-              const long = hist.windowHours > 24
-              const rows = chartRows(hist.readings, pol, long)
-              const empty = isLive || !hasData(hist.readings, pol)
+              const simSt = sd.stations.find((s) => s.id === hist.stationId) ?? sd.stations[0]
+              const isLive = liveSt !== null
+              const name = liveSt ? liveSt.name : simSt.name
+              // Live station: PM readings, timestamp and source are real. Overall AQI is not derived (see server/readiness.ts).
+              const latest = liveSt ? { stationId: liveSt.stationId, ts: liveSt.ts, aqi: null, category: null, pm25: liveSt.pm25, pm10: liveSt.pm10 } : simLatest
+              const long = Number(hours) > 24
+              const hs = histLive.data
+              const liveRows = isLive && hs?.ok ? chartRows(liveReadings(hs.readings, Number(hours)), pol, long) : []
+              const rows = isLive ? liveRows : chartRows(hist.readings, pol, long)
+              const liveMsg = !isLive
+                ? null
+                : histLive.loading
+                  ? 'Loading stored readings…'
+                  : !hs || !hs.ok
+                    ? `Stored history is unavailable (${hs && !hs.ok ? hs.error : 'request failed'}). The latest reading is still real.`
+                    : hs.count === 0
+                      ? 'No stored readings in this window yet. Real data collection is in progress and history appears here as readings accumulate.'
+                      : null
+              const empty = isLive ? liveMsg !== null : !hasData(hist.readings, pol)
               const aqiSt = aqiStatus(latest.aqi)
               const ok = (s: typeof aqiSt) => (s === 'missing' ? 'watch' : s)
               const kpis: Kpi[] = [
                 { id: 'aqi', label: 'AQI (NAQI)', value: latest.aqi === null ? (isLive ? 'Unavailable' : 'No reading') : String(latest.aqi), unit: latest.category ?? undefined, status: ok(aqiSt) },
-                { id: 'pm25', label: 'PM₂.₅', value: latest.pm25 === null ? '—' : String(latest.pm25), unit: 'µg/m³', status: ok(latest.pm25 === null ? 'missing' : latest.pm25 > 90 ? 'critical' : latest.pm25 > 60 ? 'watch' : 'optimal') },
-                { id: 'pm10', label: 'PM₁₀', value: latest.pm10 === null ? '—' : String(latest.pm10), unit: 'µg/m³', status: ok(latest.pm10 === null ? 'missing' : latest.pm10 > 250 ? 'critical' : latest.pm10 > 100 ? 'watch' : 'optimal') },
+                { id: 'pm25', label: 'PM₂.₅', value: latest.pm25 === null ? '—' : String(latest.pm25), unit: 'µg/m³', status: ok(pmStatus('pm25', latest.pm25)) },
+                { id: 'pm10', label: 'PM₁₀', value: latest.pm10 === null ? '—' : String(latest.pm10), unit: 'µg/m³', status: ok(pmStatus('pm10', latest.pm10)) },
                 { id: 'ts', label: 'Latest reading', value: latest.ts ? fmtIST(latest.ts).replace(' IST', '') : 'None', unit: latest.ts ? 'IST' : undefined, status: latest.ts ? 'optimal' : 'watch' },
               ]
+              const hiddenSim = (areaId: string) => !!ZONE_LIVE[areaId] && liveStations.some((l) => l.stationId === ZONE_LIVE[areaId])
+              const simItems = sd.stations.filter((s) => !hiddenSim(s.areaId))
+              const fc = hs?.ok ? hs.forecast : null
               return (
                 <>
                   <KpiGrid kpis={kpis} />
                   <div className="grid grid-cols-1 xl:grid-cols-3 gap-space-md mb-space-md">
                     <Panel
                       className="xl:col-span-2"
-                      index={`HOURLY · ${st.name.toUpperCase()}`}
+                      index={`HOURLY · ${name.toUpperCase()}`}
                       title={`${LABEL[pol]} (µg/m³)`}
                       right={
                         <div className="flex flex-wrap items-center gap-2 justify-end">
@@ -74,11 +146,7 @@ export default function Air() {
                       }
                     >
                       {empty ? (
-                        <EmptyNote>
-                          {isLive
-                            ? 'Historical readings are unavailable. The CPCB feed provides only the latest hourly average.'
-                            : 'No readings for this station in the selected window. The sensor is offline in the demo data.'}
-                        </EmptyNote>
+                        <EmptyNote>{isLive ? liveMsg : 'No readings for this station in the selected window. The sensor is offline in the demo data.'}</EmptyNote>
                       ) : (
                         <div className="h-72">
                           <ResponsiveContainer width="100%" height="100%">
@@ -88,38 +156,55 @@ export default function Air() {
                               <YAxis stroke={CHART.muted} tick={{ fontSize: 11 }} unit="" domain={[0, (max: number) => Math.ceil(Math.max(max, showLimit ? LIMIT[pol] : 0) * 1.1)]} />
                               <Tooltip {...chartTooltipStyle} formatter={(v: number) => [`${v} µg/m³`, '']} labelFormatter={(_, p) => `${p?.[0]?.payload?.full ?? ''}${p?.[0]?.payload?.isForecast ? ' · forecast (simulated)' : ''}`} />
                               {showLimit && <ReferenceLine y={LIMIT[pol]} stroke={STATUS_COLOR.critical} strokeDasharray="4 4" label={{ value: `24h ref. limit ${LIMIT[pol]}`, fill: STATUS_COLOR.critical, fontSize: 10, position: 'insideTopRight' }} />}
-                              <Line key={`o-${pol}-${hist.windowHours}`} name="Observed" type="monotone" dataKey="observed" stroke={CHART.cyan} strokeWidth={2} dot={false} connectNulls={false} animationDuration={500} />
-                              <Line key={`f-${pol}-${hist.windowHours}`} name="Forecast (simulated)" type="monotone" dataKey="forecast" stroke={CHART.cyan} strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} animationDuration={500} />
+                              <Line key={`o-${pol}-${hours}-${isLive}`} name="Observed" type="monotone" dataKey="observed" stroke={CHART.cyan} strokeWidth={2} dot={isLive ? { r: 2 } : false} connectNulls={false} animationDuration={500} />
+                              {!isLive && <Line key={`f-${pol}-${hours}`} name="Forecast (simulated)" type="monotone" dataKey="forecast" stroke={CHART.cyan} strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} animationDuration={500} />}
                             </LineChart>
                           </ResponsiveContainer>
                         </div>
                       )}
-                      <SeriesKey extra={<span>Hourly · gaps = missing readings · IST</span>} />
+                      <SeriesKey
+                        forecast={!isLive}
+                        observedLabel={isLive ? 'Observed (CPCB, stored)' : 'Observed (sample)'}
+                        extra={
+                          <span>
+                            Hourly · gaps = missing readings · IST
+                            {isLive && fc ? ` · forecast unavailable (${fc.observedHours}/${fc.requiredHours} h collected)` : ''}
+                          </span>
+                        }
+                      />
                     </Panel>
                     <Panel index="STATIONS" title="Select station">
                       <LocationList
                         label="Air quality stations"
-                        selectedId={st.id}
-                        onSelect={(id) => setZoneId(sd.stations.find((s) => s.id === id)?.areaId ?? zone.id)}
-                        items={sd.stations.map((s) => (live && s.id === live.stationId ? { id: s.id, name: s.name, sub: 'Live · CPCB', value: `PM₂.₅ ${live.pm25}`, status: 'watch' as const } : { id: s.id, name: s.name, sub: s.latestAqi === null ? 'No current reading' : undefined, value: s.latestAqi === null ? '—' : `AQI ${s.latestAqi}`, status: s.status }))}
+                        selectedId={liveSt ? liveSt.stationId : simSt.id}
+                        onSelect={(id) => selectStation(id, sd.stations.find((s) => s.id === id)?.areaId)}
+                        items={[
+                          ...liveStations.map((s) => ({ id: s.stationId, name: `${s.name} (CPCB)`, sub: 'Live · CPCB', value: `PM₂.₅ ${fmt(s.pm25)}`, status: pmStatus('pm25', s.pm25) })),
+                          ...simItems.map((s) => ({ id: s.id, name: s.name, sub: s.latestAqi === null ? 'Simulated · no current reading' : 'Simulated', value: s.latestAqi === null ? '—' : `AQI ${s.latestAqi}`, status: s.status })),
+                        ]}
                       />
                     </Panel>
                   </div>
                   <Panel index="STATION MAP // LATEST AQI" title="Sensor map">
                     <PointMap
-                      center={[zone.lat, zone.lng]}
+                      center={liveSt && liveSt.lat !== null && liveSt.lng !== null ? [liveSt.lat, liveSt.lng] : [zone.lat, zone.lng]}
                       zoom={12}
-                      points={sd.stations.map((s) => ({ id: s.id, label: s.name, lat: s.lat, lng: s.lng, value: s.latestAqi, status: s.status }))}
-                      selectedId={st.id}
-                      onSelect={(id) => setZoneId(sd.stations.find((s) => s.id === id)?.areaId ?? zone.id)}
+                      points={[
+                        ...liveStations.flatMap((s) =>
+                          s.lat === null || s.lng === null ? [] : [{ id: s.stationId, label: `${s.name} (CPCB) · PM₂.₅ ${fmt(s.pm25)} µg/m³`, lat: s.lat, lng: s.lng, value: null, status: 'missing' as const }],
+                        ),
+                        ...simItems.map((s) => ({ id: s.id, label: `${s.name} (simulated)`, lat: s.lat, lng: s.lng, value: s.latestAqi, status: s.status })),
+                      ]}
+                      selectedId={liveSt ? liveSt.stationId : simSt.id}
+                      onSelect={(id) => selectStation(id, sd.stations.find((s) => s.id === id)?.areaId)}
                       unit="AQI"
                       legend={LAYERS.air.legend}
                       legendTitle={LAYERS.air.legendTitle}
                     />
                     <p className="font-label-code text-label-code text-on-surface-variant mt-3">
-                      {isLive
-                        ? `${live.station} · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ (hourly average) · ${fmtIST(live.ts)} · AQI unavailable. Source: ${live.source}. Other stations show simulated values.`
-                        : `${st.name} · ${latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}. Simulated values.`}
+                      {liveSt
+                        ? `${liveSt.rawName} · PM₂.₅ ${fmt(liveSt.pm25)} µg/m³ · PM₁₀ ${fmt(liveSt.pm10)} µg/m³ (hourly average) · observed ${liveSt.ts ? fmtIST(liveSt.ts) : 'time unavailable'} · overall AQI unavailable. Source: ${liveRes.data?.source}. Stations marked Simulated show demo values.`
+                        : `${simSt.name} · ${latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}. Simulated values.`}
                     </p>
                   </Panel>
                 </>

@@ -200,11 +200,11 @@ export function LocationList({ items, selectedId, onSelect, label }: { items: Lo
 }
 
 /** Shows what the dashed line means and that the forecast is simulated. */
-export function SeriesKey({ forecast = true, extra }: { forecast?: boolean; extra?: ReactNode }) {
+export function SeriesKey({ forecast = true, extra, observedLabel = 'Observed (sample)' }: { forecast?: boolean; extra?: ReactNode; observedLabel?: string }) {
   return (
     <p className="font-label-badge text-label-badge text-outline uppercase mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block w-5 border-t-2 border-primary-container" /> Observed (sample)
+        <span className="inline-block w-5 border-t-2 border-primary-container" /> {observedLabel}
       </span>
       {forecast && (
         <span className="inline-flex items-center gap-1.5">
