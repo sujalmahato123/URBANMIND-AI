@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { authClient, type AuthConfig } from '../../lib/auth-client'
@@ -7,9 +8,10 @@ import { Icon } from './Icon'
 type View = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
 
 const input =
-  'w-full h-11 rounded-lg px-3 bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:border-primary-container'
-const primaryBtn = 'h-11 w-full rounded-full bg-primary-container text-on-primary-container font-label-code text-label-code uppercase font-semibold transition-all hover:brightness-110 disabled:opacity-60'
-const ghostBtn = 'h-11 w-full rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase transition-colors hover:bg-surface-container disabled:opacity-60'
+  'w-full h-11 rounded-lg px-3 bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline transition-shadow focus:outline-none focus:border-primary-container focus:shadow-[0_0_0_4px_rgba(209,240,49,0.18)]'
+const primaryBtn =
+  'h-11 w-full rounded-full bg-[linear-gradient(120deg,#d1f031,#b9e43a_55%,#7fe3a0)] text-on-primary-container font-label-code text-label-code uppercase font-semibold shadow-[0_12px_28px_-12px_rgba(209,240,49,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-12px_rgba(209,240,49,0.9)] active:translate-y-0 active:scale-[0.97] disabled:opacity-60 disabled:hover:translate-y-0'
+const ghostBtn = 'h-11 w-full rounded-full border border-outline-variant text-on-surface font-label-code text-label-code uppercase transition-all duration-200 hover:-translate-y-0.5 hover:bg-surface-container active:scale-[0.97] disabled:opacity-60'
 
 const COOLDOWN = 60
 
@@ -76,6 +78,15 @@ export function AccountMenu() {
   const [outError, setOutError] = useState<string | null>(null)
   const menu = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  // 3D card: tilts toward the pointer and a soft light follows the cursor (disabled for reduced motion).
+  const reduce = useReducedMotion()
+  const mx = useMotionValue(0.5)
+  const my = useMotionValue(0.5)
+  const rx = useSpring(useTransform(my, [0, 1], [3.5, -3.5]), { stiffness: 120, damping: 18 })
+  const ry = useSpring(useTransform(mx, [0, 1], [-5, 5]), { stiffness: 120, damping: 18 })
+  const px = useMotionValue(-300)
+  const py = useMotionValue(-300)
+  const glow = useMotionTemplate`radial-gradient(280px circle at ${px}px ${py}px, rgba(209,240,49,0.14), transparent 70%)`
   const [pos, setPos] = useState<{ top: number; right: number }>({ top: 56, right: 16 })
 
   useEffect(() => {
@@ -296,15 +307,45 @@ export function AccountMenu() {
         !session &&
         // Portal: the header has a transform/backdrop-filter, which would otherwise trap a `fixed` overlay inside the header bar.
         createPortal(
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-          <div role="dialog" aria-modal="true" aria-label="Sign in or create an account" className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-surface-container-low border border-outline-variant p-space-lg shadow-2xl">
-            <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
-              <Icon name="close" size={20} />
-            </button>
-            <p className="font-label-code text-label-code uppercase tracking-wider text-primary font-bold mb-space-md">
-              URBANMIND <span className="text-primary-container">AI</span>
-            </p>
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+          <div className="flex min-h-full items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+            <div className="relative w-full max-w-md" style={{ perspective: 1100 }}>
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-[conic-gradient(from_20deg,#d1f031,#22d3ee,#7c5cff,#d1f031)] blur-2xl"
+                animate={reduce ? { opacity: 0.18 } : { opacity: [0.12, 0.32, 0.12] }}
+                transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+              />
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Sign in or create an account"
+                onPointerMove={(e) => {
+                  const bx = e.currentTarget.getBoundingClientRect()
+                  mx.set((e.clientX - bx.left) / bx.width)
+                  my.set((e.clientY - bx.top) / bx.height)
+                  px.set(e.clientX - bx.left)
+                  py.set(e.clientY - bx.top)
+                }}
+                onPointerLeave={() => {
+                  mx.set(0.5)
+                  my.set(0.5)
+                }}
+                style={{ rotateX: reduce ? 0 : rx, rotateY: reduce ? 0 : ry, transformStyle: 'preserve-3d' }}
+                initial={{ opacity: 0, y: reduce ? 0 : 28, scale: reduce ? 1 : 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 140, damping: 18 }}
+                className="relative rounded-2xl bg-surface-container-low border border-outline-variant p-space-lg shadow-[0_40px_70px_-35px_rgba(0,0,0,0.9)]"
+              >
+                {!reduce && <motion.div aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl" style={{ background: glow }} />}
+                <button type="button" onClick={close} aria-label="Close" style={{ transform: 'translateZ(30px)' }} className="absolute right-3 top-3 w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
+                  <Icon name="close" size={20} />
+                </button>
+                <p style={{ transform: 'translateZ(24px)' }} className="relative font-label-code text-label-code uppercase tracking-wider text-primary font-bold mb-space-md">
+                  URBANMIND <span className="text-primary-container">AI</span>
+                </p>
 
+                <div className="relative" style={{ transform: 'translateZ(14px)' }}>
             {isPending || !cfg ? (
               <p className="font-body-sm text-body-sm text-on-surface-variant">Loading…</p>
             ) : !cfg.configured ? (
@@ -323,9 +364,10 @@ export function AccountMenu() {
                           type="button"
                           aria-selected={tab === t}
                           onClick={() => go(t)}
-                          className={`h-9 rounded-full font-label-code text-label-code uppercase transition-colors ${tab === t ? 'bg-primary-container text-on-primary-container font-semibold' : 'text-on-surface-variant'}`}
+                          className={`relative h-9 rounded-full font-label-code text-label-code uppercase transition-colors ${tab === t ? 'text-on-primary-container font-semibold' : 'text-on-surface-variant'}`}
                         >
-                          {t === 'signin' ? 'Sign in' : 'Sign up'}
+                          {tab === t && <motion.span layoutId="auth-tab" className="absolute inset-0 rounded-full bg-[linear-gradient(120deg,#d1f031,#b9e43a_55%,#7fe3a0)] shadow-[0_8px_20px_-10px_rgba(209,240,49,0.8)]" transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }} />}
+                          <span className="relative">{t === 'signin' ? 'Sign in' : 'Sign up'}</span>
                         </button>
                       ))}
                     </div>
@@ -350,6 +392,8 @@ export function AccountMenu() {
                   </p>
                 )}
 
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div key={view} initial={{ opacity: 0, x: reduce ? 0 : 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: reduce ? 0 : -18 }} transition={{ duration: 0.16 }}>
                 {view === 'signin' && (
                   <form onSubmit={onSignIn} className="flex flex-col gap-space-sm">
                     <Field label="Email">
@@ -432,8 +476,13 @@ export function AccountMenu() {
                     <button type="button" onClick={() => go('signin')} className="font-body-sm text-body-sm text-on-surface-variant underline">Back to sign in</button>
                   </form>
                 )}
+                  </motion.div>
+                </AnimatePresence>
               </>
             )}
+                </div>
+              </motion.div>
+            </div>
           </div>
         </div>
       ,
