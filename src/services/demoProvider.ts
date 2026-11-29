@@ -1,5 +1,5 @@
-import { AIR_STATIONS, AREAS, CORRIDORS, DEMO_SOURCE, FORECAST_HOURS, GREEN_SITES, NOISE_SITES } from '../data/fixtures'
-import { NOISE_LIMITS, aqiCategory, aqiStatus, coverageStatus, ndviStatus, noiseStatus, pm25ToAqi, trafficStatus } from '../lib/scales'
+import { AIR_STATIONS, AREAS, CORRIDORS, DEMO_SOURCE, FORECAST_HOURS, GREEN_SITES, NOISE_SITES } from '../data/fixtures.js'
+import { NOISE_LIMITS, aqiCategory, aqiStatus, coverageStatus, ndviStatus, noiseStatus, pm25ToAqi, trafficStatus } from '../lib/scales.js'
 import type {
   AirHistory,
   AirLatest,

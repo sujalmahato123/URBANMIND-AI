@@ -1,11 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useAsync } from '../../hooks/useAsync'
-import { useHourKey } from '../../hooks/useNow'
-import { answer, GREETING, SUGGESTIONS, type BotReply } from '../../lib/chatbot'
+import { answer, GREETING, looksLikeDataQuestion, SUGGESTIONS, type BotReply } from '../../lib/chatbot'
 import { CHAT_OPEN_EVENT, robotBus } from '../../lib/robotBus'
-import { api } from '../../services/api'
 import { ChatBubble, ChatBubbleAction, ChatBubbleActionWrapper, ChatBubbleAvatar, ChatBubbleMessage } from '../ui/chat-bubble'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Icon } from '../ui/Icon'
@@ -39,12 +36,11 @@ export function ChatAssistant() {
   const [msgs, setMsgs] = useState<Msg[]>([{ id: 0, role: 'bot', reply: GREETING }])
   const [draft, setDraft] = useState('')
   const [typing, setTyping] = useState(false)
-  const hourKey = useHourKey()
-  const overview = useAsync(() => api.getOverview(), [hourKey])
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const nextId = useRef(1)
   const timer = useRef<number | null>(null)
+  const abort = useRef<AbortController | null>(null)
 
   useEffect(() => {
     const onOpen = () => setOpen(true)
@@ -66,7 +62,27 @@ export function ChatAssistant() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current) }, [])
+  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); abort.current?.abort() }, [])
+
+  /** Data questions go to the backend (/api/chat), which reads the same services as the dashboard. */
+  async function reply(q: string): Promise<BotReply> {
+    const ctl = new AbortController()
+    abort.current = ctl
+    const t = window.setTimeout(() => ctl.abort(), 28_000)
+    try {
+      const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: q }), signal: ctl.signal })
+      const j = (await r.json().catch(() => null)) as { ok?: boolean; handled?: boolean; reply?: BotReply; error?: string } | null
+      if (r.ok && j?.ok && j.handled && j.reply) return j.reply
+      if (r.ok && j?.ok && !j.handled) return answer(q, null)
+      if (r.status === 429) return { text: 'You are sending messages too quickly. Please wait a minute and try again.' }
+    } catch {
+      /* fall through to the unavailable message */
+    } finally {
+      window.clearTimeout(t)
+    }
+    // The data service did not answer: never fall back to guessed numbers.
+    return looksLikeDataQuestion(q) ? { text: 'I can\'t reach the data service right now, so I can\'t give you a reading. Please try again in a moment.' } : answer(q, null)
+  }
 
   const ask = (text: string) => {
     const q = text.trim()
@@ -74,10 +90,10 @@ export function ChatAssistant() {
     setMsgs((m) => [...m, { id: nextId.current++, role: 'user', reply: { text: q } }])
     setDraft('')
     setTyping(true)
-    timer.current = window.setTimeout(() => {
-      setMsgs((m) => [...m, { id: nextId.current++, role: 'bot', reply: answer(q, overview.data?.rows ?? null) }])
+    void reply(q).then((r) => {
+      setMsgs((m) => [...m, { id: nextId.current++, role: 'bot', reply: r }])
       setTyping(false)
-    }, reduce ? 0 : 450)
+    })
   }
 
   return (
@@ -98,7 +114,7 @@ export function ChatAssistant() {
                 <ChatBubbleAvatar fallback="AI" icon="smart_toy" className="h-10 w-10" />
                 <div className="min-w-0">
                 <p className="font-headline-sm text-body-lg uppercase text-primary font-bold leading-tight">UrbanMind Assistant</p>
-                <p className="font-label-badge text-label-badge uppercase text-outline">Rule-based helper</p>
+                <p className="font-label-badge text-label-badge uppercase text-outline">Answers from backend data</p>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} aria-label="Close chat" className="w-8 h-8 shrink-0 rounded-full bg-surface-container hover:bg-surface-bright flex items-center justify-center text-on-surface">

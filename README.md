@@ -95,9 +95,10 @@ The simulated demo dataset's latest "observed" timestamp is 27 Nov 2026 22:00 IS
 ## Backend and login (summary)
 
 - Air data: `server/air.ts` (CPCB feed), `server/store.ts` + `db/migrations/` (Postgres), `/api/air`, `/api/air/history`, `/api/ingest`. Setup, scheduling and limits: [docs/air-backend.md](docs/air-backend.md).
+- Chatbot: answers data questions from the backend via `POST /api/chat` (verified CPCB air data, stored history; other modules clearly labelled as illustrative). See [docs/chatbot.md](docs/chatbot.md).
 - Login: Better Auth on the same database, `/api/auth/*`. Email codes (verify address, forgot password) need SMTP; Google needs OAuth keys. Setup: [docs/auth.md](docs/auth.md).
 - Environment variable names: `.env.example`. Real values live only in `.env.local` (git-ignored) and Vercel.
-- Checks: `npm run test:air`, `npm run test:auth`, `npm run build`.
+- Checks: `npm run test:air`, `npm run test:auth`, `npm run test:chat`, `npm run build`.
 - Note: data.gov.in refuses connections from cloud servers, so hourly ingestion runs from a local machine (`npm run ingest`); see the air docs.
 
 ## Routes

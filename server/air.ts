@@ -135,6 +135,11 @@ export async function fetchKolkata(apiKey: string | undefined, fetchImpl: typeof
   let skipped = 0
   for (const r of body.records ?? []) {
     const rawName = r.station?.trim()
+    // Station names come from an external feed: accept only plain names (letters, digits, spaces and , . - ( ) & '), so feed text can never carry instructions or markup.
+    if (rawName && !/^[A-Za-z0-9 ,.\-()&']{2,80}$/.test(rawName)) {
+      skipped++
+      continue
+    }
     const pollutant = POLLUTANTS.find((p) => p === r.pollutant_id)
     if (!rawName || !pollutant || (r.city && r.city !== CITY)) continue
     const value = num(r.avg_value)

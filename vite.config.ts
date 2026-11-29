@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { airHistory, airLatest, ingest, type Out } from './server/handlers.js'
 import { authHandler } from './server/auth-handler.js'
+import { chat } from './server/chat/handler.js'
 
 /**
  * Serves /api/air, /api/air/history and /api/ingest in dev/preview with the same handlers the Vercel functions use.
@@ -30,6 +31,20 @@ function airApi(env: Record<string, string | undefined>): Plugin {
       const cookies = resp.headers.getSetCookie()
       if (cookies.length) res.setHeader('set-cookie', cookies)
       return res.end(new Uint8Array(await resp.arrayBuffer()))
+    }
+    if (url.pathname === '/api/chat') {
+      if ((req.method ?? 'GET') !== 'POST') {
+        res.statusCode = 405
+        res.setHeader('content-type', 'application/json')
+        return res.end(JSON.stringify({ ok: false, error: 'Use POST.' }))
+      }
+      const chunks: Uint8Array[] = []
+      for await (const c of req) chunks.push(c)
+      const o = await chat(env, Buffer.concat(chunks).toString('utf8'), String(req.headers['x-forwarded-for'] ?? 'dev').split(',')[0])
+      res.statusCode = o.status
+      res.setHeader('content-type', 'application/json')
+      for (const [k, v] of Object.entries(o.headers ?? {})) res.setHeader(k, v)
+      return res.end(JSON.stringify(o.body))
     }
     let out: Out
     if (url.pathname === '/api/air') out = await airLatest(env)

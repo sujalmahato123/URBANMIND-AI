@@ -12,11 +12,14 @@ export interface BotReply {
 }
 
 export const GREETING: BotReply = {
-  text: 'Hi, I am the UrbanMind site assistant. I can explain the four modules, how to use the console, and read out the values for any Kolkata area.',
+  text: 'Hi, I am the UrbanMind site assistant. I answer from the backend data: live CPCB air-quality readings for six Kolkata stations, and I say clearly when data is unavailable or only illustrative.',
   links: [{ label: 'Open console', to: '/dashboard' }],
 }
 
-export const SUGGESTIONS = ['What is UrbanMind AI?', 'How do I use the console?', 'AQI in Esplanade', 'Traffic in Sector V', 'Is this real data?']
+export const SUGGESTIONS = ['What is UrbanMind AI?', 'Air quality in Ballygunge', 'Highest PM2.5 station', 'Traffic in Sector V', 'Is this real data?']
+
+/** Rough check used only when the data service is unreachable: such questions must not be answered from local guesses. */
+export const looksLikeDataQuestion = (q: string) => /\b(air|aqi|pm ?\d|pollut|traffic|congest|noise|sound|decibel|green|ndvi|vegetat|ballygunge|jadavpur|victoria|bidhannagar|rabindra|sector ?v|nalban|salt ?lake|esplanade|howrah|dum ?dum|new ?town|amri|highest|lowest|trend)\b/i.test(q)
 
 const MODULE_LINKS: Record<string, BotLink> = {
   traffic: { label: 'Open Traffic', to: '/dashboard/traffic' },
