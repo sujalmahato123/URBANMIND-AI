@@ -94,10 +94,10 @@ const CARDS: Card[] = [
 ]
 
 const SAMPLE: Record<string, { label: string; text: (r: { traffic: number | null; aqi: number | null; noiseDb: number | null; coveragePct: number | null }) => string; area: string }> = {
-  '/dashboard/traffic': { label: 'CONGESTION INDEX · SECTOR V (DEMO)', area: 'sector-v', text: (r) => (r.traffic === null ? 'No reading' : `${r.traffic} / 100`) },
-  '/dashboard/air': { label: 'LATEST AQI · ESPLANADE (DEMO)', area: 'esplanade', text: (r) => (r.aqi === null ? 'No reading' : `AQI ${r.aqi}`) },
-  '/dashboard/noise': { label: 'DAY LEVEL · SECTOR V (DEMO)', area: 'sector-v', text: (r) => (r.noiseDb === null ? 'No reading' : `${r.noiseDb} dB(A)`) },
-  '/dashboard/green': { label: 'VEGETATION COVER · NALBAN (DEMO)', area: 'nalban', text: (r) => (r.coveragePct === null ? 'No reading' : `${r.coveragePct}% of area`) },
+  '/dashboard/traffic': { label: 'CONGESTION INDEX · SECTOR V', area: 'sector-v', text: (r) => (r.traffic === null ? 'No reading' : `${r.traffic} / 100`) },
+  '/dashboard/air': { label: 'LATEST AQI · ESPLANADE', area: 'esplanade', text: (r) => (r.aqi === null ? 'No reading' : `AQI ${r.aqi}`) },
+  '/dashboard/noise': { label: 'DAY LEVEL · SECTOR V', area: 'sector-v', text: (r) => (r.noiseDb === null ? 'No reading' : `${r.noiseDb} dB(A)`) },
+  '/dashboard/green': { label: 'VEGETATION COVER · NALBAN', area: 'nalban', text: (r) => (r.coveragePct === null ? 'No reading' : `${r.coveragePct}% of area`) },
 }
 
 export function Disciplines() {
@@ -105,7 +105,7 @@ export function Disciplines() {
   const sampleFor = (to: string) => {
     const s = SAMPLE[to]
     const row = overview.data?.rows.find((r) => r.area.id === s.area)
-    return { label: s.label, value: row ? s.text(row) : overview.error ? 'Demo data unavailable' : 'Loading…' }
+    return { label: s.label, value: row ? s.text(row) : overview.error ? 'Data unavailable' : 'Loading…' }
   }
   return (
     <section id="neural-engines" className="w-full px-gutter md:px-margin py-space-xl relative scroll-mt-20">

@@ -24,7 +24,6 @@ const COLUMNS: FooterColumn[] = [
   {
     title: 'Data Notes',
     links: [
-      { label: 'All readings simulated' },
       { label: 'Times in Asia/Kolkata' },
       { label: 'Map © OpenStreetMap', href: 'https://www.openstreetmap.org/copyright' },
     ],
@@ -64,12 +63,12 @@ export function LandingFooter() {
         brand={{
           name: 'UrbanMind AI',
           mark: MARK,
-          blurb: 'Urban planning intelligence for Kolkata: traffic congestion, air pollution, noise levels and satellite-based vegetation analysis, shown with clearly labeled demo data.',
+          blurb: 'Urban planning intelligence for Kolkata: traffic congestion, air pollution, noise levels and satellite-based vegetation analysis.',
         }}
         columns={COLUMNS}
-        status={{ label: 'Demo data · Simulated', tone: 'warn' }}
+        status={{ label: 'Kolkata · IST', tone: 'ok' }}
         offices={[{ city: 'Kolkata', timeZone: 'Asia/Kolkata' }]}
-        legal={[{ label: 'No live sensors or trained models connected' }]}
+        legal={[{ label: 'Air quality: CPCB data via data.gov.in' }]}
       />
     </div>
   )

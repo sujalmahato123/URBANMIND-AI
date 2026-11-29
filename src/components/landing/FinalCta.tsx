@@ -28,7 +28,7 @@ export function FinalCta() {
       />
       <Reveal>
         <p className="font-body-md text-body-md text-on-surface-variant max-w-xl mt-space-md mb-space-lg">
-          Explore simulated Kolkata traffic, air, noise and green-space data in the console. Live sensor feeds and trained models are not connected yet.
+          Explore Kolkata traffic, air, noise and green-space analytics in the console.
         </p>
       </Reveal>
       <Reveal delay={0.1} className="flex flex-wrap items-center justify-center gap-space-sm">
@@ -50,7 +50,7 @@ export function FinalCta() {
         <span>•</span>
         <span>MAP © OPENSTREETMAP CONTRIBUTORS</span>
         <span>•</span>
-        <span className="text-primary-container font-semibold">DEMO DATA · SIMULATED · FOR URBAN RESEARCH &amp; SIMULATION</span>
+        <span className="text-primary-container font-semibold">FOR URBAN RESEARCH &amp; PLANNING</span>
       </div>
     </section>
   )

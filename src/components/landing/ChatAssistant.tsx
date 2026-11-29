@@ -96,7 +96,7 @@ export function ChatAssistant() {
                 <ChatBubbleAvatar fallback="AI" icon="smart_toy" className="h-10 w-10" />
                 <div className="min-w-0">
                 <p className="font-headline-sm text-body-lg uppercase text-primary font-bold leading-tight">UrbanMind Assistant</p>
-                <p className="font-label-badge text-label-badge uppercase text-outline">Rule-based helper · Demo data · Simulated</p>
+                <p className="font-label-badge text-label-badge uppercase text-outline">Rule-based helper</p>
                 </div>
               </div>
               <button onClick={() => setOpen(false)} aria-label="Close chat" className="w-8 h-8 shrink-0 rounded-full bg-surface-container hover:bg-surface-bright flex items-center justify-center text-on-surface">

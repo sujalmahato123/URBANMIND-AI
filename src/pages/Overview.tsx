@@ -61,7 +61,7 @@ export default function Overview() {
                 <Panel className="xl:col-span-2" index={`KOLKATA // ${L.label.toUpperCase()} LAYER`} title="Kolkata map">
                   <PointMap center={[22.5726, 88.3799]} zoom={11} height="h-[420px]" points={points} selectedId={zone.id} onSelect={setZoneId} unit={L.unit} legend={L.legend} legendTitle={L.legendTitle} />
                   <p className="font-label-code text-label-code text-on-surface-variant mt-3">
-                    {zone.name} · {fmt(valueOf(row, layer), layer)}. Latest simulated reading per area; switch layers above to change the legend and values.
+                    {zone.name} · {fmt(valueOf(row, layer), layer)}. Latest reading per area; switch layers above to change the legend and values.
                   </p>
                 </Panel>
                 <Panel index="LOCATIONS" title="Select area">

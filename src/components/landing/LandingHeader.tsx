@@ -75,17 +75,14 @@ export function LandingHeader() {
       className="fixed top-0 left-0 w-full z-50 bg-surface-container-lowest/80 backdrop-blur-xl"
     >
       <div className="h-20 w-full px-gutter flex items-center justify-between">
-        <div className="flex items-center gap-space-md min-w-0">
-          <a href="#platform" className="flex items-center gap-space-sm min-w-0">
+        <div className="flex items-center gap-space-md shrink-0">
+          <a href="#platform" className="flex items-center gap-space-sm shrink-0">
             <span className="w-2 h-2 rounded-full bg-primary-container animate-pulse" />
             <span className="font-headline-sm text-[1rem] leading-6 sm:text-headline-sm uppercase tracking-wider text-primary font-bold whitespace-nowrap">
               URBANMIND
               <span className="text-primary-container font-label-code text-label-code ml-1 px-1.5 py-0.5 rounded bg-surface-container-highest max-[359px]:hidden">AI</span>
             </span>
           </a>
-          <span className="hidden 2xl:inline-block font-label-badge text-label-badge text-outline uppercase px-2 py-0.5 rounded-full bg-surface-container-low">
-            KOLKATA // DEMO DATA
-          </span>
         </div>
         <nav aria-label="Primary" className="hidden lg:flex items-center gap-space-xs xl:gap-space-sm whitespace-nowrap">
           {NAV.map((n) => {

@@ -4,8 +4,8 @@ import { ScrollWords } from '../motion/ScrollWords'
 import { Icon } from '../ui/Icon'
 
 const ITEMS: { glow: 'cyan' | 'green' | 'purple' | 'orange'; icon: string; color: string; t: string; d: string; f: string }[] = [
-  { glow: 'cyan', icon: 'account_balance', color: 'text-primary-container', t: 'KMDA Planners', d: 'Simulation engines to assess zoning variance impacts on local microclimates and corridor traffic bottlenecks prior to capital expenditure.', f: 'SCENARIO TESTING // DEMO' },
-  { glow: 'green', icon: 'eco', color: 'text-secondary-fixed', t: 'WBPCB Regulators', d: 'Autonomous plume tracking linking emission bursts directly to localized source coordinates from simulated source coordinates.', f: 'PLANNED // NOT CONNECTED' },
+  { glow: 'cyan', icon: 'account_balance', color: 'text-primary-container', t: 'KMDA Planners', d: 'Simulation engines to assess zoning variance impacts on local microclimates and corridor traffic bottlenecks prior to capital expenditure.', f: 'SCENARIO TESTING' },
+  { glow: 'green', icon: 'eco', color: 'text-secondary-fixed', t: 'WBPCB Regulators', d: 'Autonomous plume tracking linking emission bursts directly to localized source coordinates.', f: 'PLANNED // NOT CONNECTED' },
   { glow: 'purple', icon: 'science', color: 'text-tertiary-fixed-dim', t: 'Researchers', d: 'Planned open data feeds of calibrated aerodynamic, chemical, and soundscape tensors for academic urban computation and climate modeling.', f: 'DATA EXPORT // PLANNED' },
   { glow: 'orange', icon: 'groups', color: 'text-primary', t: 'Civic Advocacy', d: 'Democratized environmental visibility with intuitive soundscape maps and tree canopy equity index reports for civic neighborhood leaders.', f: 'PUBLIC VIEW // PLANNED' },
 ]
@@ -21,7 +21,7 @@ export function Stakeholders() {
             lines={[{ text: 'Built for Stakeholders' }]}
           />
         </div>
-        <span className="font-label-badge text-label-badge text-outline uppercase">PLANNED AUDIENCES // DEMO ONLY</span>
+        <span className="font-label-badge text-label-badge text-outline uppercase">PLANNED AUDIENCES</span>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
         {ITEMS.map((s, i) => (

@@ -19,18 +19,6 @@ export const CHART = {
   grid: 'rgb(var(--chart-grid))',
 }
 
-export function DemoBadge({ meta }: { meta?: DemoMeta }) {
-  return (
-    <span
-      title="All figures on this page are simulated demo values, not measurements."
-      className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border border-primary-container/25 bg-primary-container/10 text-primary-container font-label-badge text-label-badge uppercase"
-    >
-      <span className="w-1.5 h-1.5 rounded-full bg-primary-container" />
-      {meta?.label ?? 'Demo data · Simulated'}
-    </span>
-  )
-}
-
 export function PageHeader({ eyebrow, title, meta, children }: { eyebrow: string; title: string; meta?: DemoMeta; children?: ReactNode }) {
   return (
     <div className="flex flex-col md:flex-row md:items-end justify-between gap-space-md mb-space-lg">
@@ -40,7 +28,6 @@ export function PageHeader({ eyebrow, title, meta, children }: { eyebrow: string
       </div>
       <div className="flex flex-wrap items-center gap-space-sm">
         {meta && <span className="font-label-badge text-label-badge text-outline uppercase">As of {fmtIST(meta.asOf)}</span>}
-        <DemoBadge meta={meta} />
         {children}
       </div>
     </div>
@@ -202,8 +189,8 @@ export function LocationList({ items, selectedId, onSelect, label }: { items: Lo
   )
 }
 
-/** Shows what the dashed line means and that the forecast is simulated. */
-export function SeriesKey({ forecast = true, extra, observedLabel = 'Observed (sample)' }: { forecast?: boolean; extra?: ReactNode; observedLabel?: string }) {
+/** Shows what the dashed line means. */
+export function SeriesKey({ forecast = true, extra, observedLabel = 'Observed' }: { forecast?: boolean; extra?: ReactNode; observedLabel?: string }) {
   return (
     <p className="font-label-badge text-label-badge text-outline uppercase mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
       <span className="inline-flex items-center gap-1.5">
@@ -211,7 +198,7 @@ export function SeriesKey({ forecast = true, extra, observedLabel = 'Observed (s
       </span>
       {forecast && (
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-5 border-t-2 border-dashed border-primary-container" /> Forecast (simulated)
+          <span className="inline-block w-5 border-t-2 border-dashed border-primary-container" /> Forecast
         </span>
       )}
       {extra}

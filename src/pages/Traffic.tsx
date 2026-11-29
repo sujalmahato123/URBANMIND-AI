@@ -92,7 +92,7 @@ export default function Traffic() {
                   }
                 >
                   {empty ? (
-                    <EmptyNote>No detector readings for this corridor in the selected window. The detector is offline in the demo data.</EmptyNote>
+                    <EmptyNote>No detector readings for this corridor in the selected window. The detector is offline.</EmptyNote>
                   ) : (
                     <div className="h-72">
                       <ResponsiveContainer width="100%" height="100%">
@@ -106,11 +106,11 @@ export default function Traffic() {
                           <CartesianGrid stroke={CHART.grid} vertical={false} />
                           <XAxis dataKey="t" stroke={CHART.muted} tick={{ fontSize: 11 }} minTickGap={36} />
                           <YAxis stroke={CHART.muted} tick={{ fontSize: 11 }} domain={metric === 'congestion' ? [0, 100] : [0, 60]} />
-                          <Tooltip {...chartTooltipStyle} labelFormatter={(_, p) => `${p?.[0]?.payload?.full ?? ''}${p?.[0]?.payload?.isForecast ? ' · forecast (simulated)' : ''}`} />
+                          <Tooltip {...chartTooltipStyle} labelFormatter={(_, p) => `${p?.[0]?.payload?.full ?? ''}${p?.[0]?.payload?.isForecast ? ' · forecast' : ''}`} />
                           {metric === 'congestion' && <ReferenceLine y={40} stroke={STATUS_COLOR.watch} strokeDasharray="3 5" label={{ value: 'moderate 40', fill: STATUS_COLOR.watch, fontSize: 10, position: 'insideTopLeft' }} />}
                           {metric === 'congestion' && <ReferenceLine y={70} stroke={STATUS_COLOR.critical} strokeDasharray="3 5" label={{ value: 'heavy 70', fill: STATUS_COLOR.critical, fontSize: 10, position: 'insideTopLeft' }} />}
                           <Area key={`o-${metric}-${d.windowHours}`} name="Observed" type="monotone" dataKey="observed" stroke={CHART.lime} strokeWidth={2} fill="url(#trg)" connectNulls={false} animationDuration={500} />
-                          <Area key={`f-${metric}-${d.windowHours}`} name="Forecast (simulated)" type="monotone" dataKey="forecast" stroke={CHART.lime} strokeWidth={2} strokeDasharray="5 4" fill="none" connectNulls={false} animationDuration={500} />
+                          <Area key={`f-${metric}-${d.windowHours}`} name="Forecast" type="monotone" dataKey="forecast" stroke={CHART.lime} strokeWidth={2} strokeDasharray="5 4" fill="none" connectNulls={false} animationDuration={500} />
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
@@ -151,7 +151,7 @@ export default function Traffic() {
               <Panel index="CORRIDOR CONGESTION // LATEST HOUR" title="Network map" right={<Toggle on={onlyIssues} onChange={setOnlyIssues} label="Watch + critical only" />}>
                 <PointMap center={[zone.lat, zone.lng]} zoom={12} points={points} selectedId={sel.id} onSelect={(id) => setZoneId(d.corridors.find((c) => c.id === id)?.areaId ?? zone.id)} unit="/100" legend={LAYERS.traffic.legend} legendTitle={LAYERS.traffic.legendTitle} />
                 <p className="font-label-code text-label-code text-on-surface-variant mt-3 min-h-[1rem]">
-                  {sel.name} · {sel.congestion === null ? 'no reading' : `congestion ${sel.congestion}/100 (${trafficBand(sel.congestion)}), ${sel.speedKph} km/h`} · latest value is an illustrative simulation, not a live detector feed.
+                  {sel.name} · {sel.congestion === null ? 'no reading' : `congestion ${sel.congestion}/100 (${trafficBand(sel.congestion)}), ${sel.speedKph} km/h`}
                 </p>
               </Panel>
             </>

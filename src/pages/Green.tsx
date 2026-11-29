@@ -109,7 +109,7 @@ export default function Green() {
                 />
                 <p className="font-label-code text-label-code text-on-surface-variant mt-3">
                   {sel.name} · sample imagery {fmtDateIST(`${sel.imageryDate}T12:00:00+05:30`)} (illustrative) · {sel.coveragePct === null ? 'coverage not available' : `${sel.coveragePct}% vegetation coverage`}.{' '}
-                  {ndviLegend ? 'Circles are simulated NDVI patches; circle size is patch radius.' : 'Select a circle or a list item to change the area.'}
+                  {ndviLegend ? 'Circles are NDVI patches; circle size is patch radius.' : 'Select a circle or a list item to change the area.'}
                 </p>
               </Panel>
             </>

@@ -7,6 +7,7 @@ import { useTheme } from '../../context/ThemeContext'
 import { EASE } from '../../lib/motion'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Icon } from '../ui/Icon'
+import { KolkataStrip } from './KolkataStrip'
 
 const RobotHero = lazy(() => import('../ui/robot-hero'))
 const CORRIDOR_IMAGES = CORRIDOR_PHOTOS.map((p) => p.src)
@@ -34,16 +35,8 @@ export function Hero() {
 
   return (
     <section id="platform" className="relative w-full flex flex-col scroll-mt-20">
-      <motion.div {...fade(0.1)} className="w-full px-gutter md:px-margin pt-space-lg md:pt-space-xl pb-space-md flex flex-wrap items-center justify-between gap-space-sm">
-        <div className="flex items-center gap-space-sm">
-          <span className="w-1.5 h-1.5 rounded-full bg-primary-container animate-ping" />
-          <span className="font-label-badge text-label-badge uppercase tracking-widest text-primary-container">KOLKATA • DEMO DATA • SIMULATED</span>
-        </div>
-        <div className="font-label-code text-label-code text-outline uppercase flex items-center gap-space-md">
-          <span>LAT 22.5867° N • LON 88.4178° E</span>
-          <span className="hidden sm:inline text-surface-container-highest">/</span>
-          <span className="hidden sm:inline text-on-surface-variant">SECTOR-V SYNCHRONOUS FIELD</span>
-        </div>
+      <motion.div {...fade(0.1)}>
+        <KolkataStrip />
       </motion.div>
 
       <Endless images={CORRIDOR_IMAGES} className="h-[86vh] min-h-[640px]" label="Photo corridor of Salt Lake, Nalban wetlands and AMRI hospitals in Kolkata">
@@ -67,7 +60,7 @@ export function Hero() {
             </Line>
           </h1>
           <motion.p {...fade(0.85)} className="mt-space-lg max-w-md font-body-md text-body-md text-on-surface-variant leading-relaxed">
-            One City. Four AI Systems. A Sustainable Future. Forecasting traffic congestion, air pollution, noise levels and satellite-based vegetation for Kolkata, shown here with clearly labeled demo data.
+            One City. Four AI Systems. A Sustainable Future. Forecasting traffic congestion, air pollution, noise levels and satellite-based vegetation for Kolkata.
           </motion.p>
           <motion.div {...fade(1.0)} className="mt-space-lg flex flex-wrap items-center justify-center gap-space-sm">
             <Link

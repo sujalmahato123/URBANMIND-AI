@@ -33,9 +33,6 @@ export function Resilience() {
             </div>
             <div className="z-10 pt-space-md flex items-center justify-between">
               <span className="font-label-badge text-label-badge text-outline">ILLUSTRATIVE FIGURE</span>
-              <span className="font-label-badge text-label-badge text-primary-container flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse" /> DEMO FIGURE
-              </span>
             </div>
           </div>
         </Reveal>

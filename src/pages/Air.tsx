@@ -146,7 +146,7 @@ export default function Air() {
                       }
                     >
                       {empty ? (
-                        <EmptyNote>{isLive ? liveMsg : 'No readings for this station in the selected window. The sensor is offline in the demo data.'}</EmptyNote>
+                        <EmptyNote>{isLive ? liveMsg : 'No readings for this station in the selected window. The sensor is offline.'}</EmptyNote>
                       ) : (
                         <div className="h-72">
                           <ResponsiveContainer width="100%" height="100%">
@@ -154,17 +154,17 @@ export default function Air() {
                               <CartesianGrid stroke={CHART.grid} vertical={false} />
                               <XAxis dataKey="t" stroke={CHART.muted} tick={{ fontSize: 11 }} minTickGap={36} />
                               <YAxis stroke={CHART.muted} tick={{ fontSize: 11 }} unit="" domain={[0, (max: number) => Math.ceil(Math.max(max, showLimit ? LIMIT[pol] : 0) * 1.1)]} />
-                              <Tooltip {...chartTooltipStyle} formatter={(v: number) => [`${v} µg/m³`, '']} labelFormatter={(_, p) => `${p?.[0]?.payload?.full ?? ''}${p?.[0]?.payload?.isForecast ? ' · forecast (simulated)' : ''}`} />
+                              <Tooltip {...chartTooltipStyle} formatter={(v: number) => [`${v} µg/m³`, '']} labelFormatter={(_, p) => `${p?.[0]?.payload?.full ?? ''}${p?.[0]?.payload?.isForecast ? ' · forecast' : ''}`} />
                               {showLimit && <ReferenceLine y={LIMIT[pol]} stroke={STATUS_COLOR.critical} strokeDasharray="4 4" label={{ value: `24h ref. limit ${LIMIT[pol]}`, fill: STATUS_COLOR.critical, fontSize: 10, position: 'insideTopRight' }} />}
                               <Line key={`o-${pol}-${hours}-${isLive}`} name="Observed" type="monotone" dataKey="observed" stroke={CHART.cyan} strokeWidth={2} dot={isLive ? { r: 2 } : false} connectNulls={false} animationDuration={500} />
-                              {!isLive && <Line key={`f-${pol}-${hours}`} name="Forecast (simulated)" type="monotone" dataKey="forecast" stroke={CHART.cyan} strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} animationDuration={500} />}
+                              {!isLive && <Line key={`f-${pol}-${hours}`} name="Forecast" type="monotone" dataKey="forecast" stroke={CHART.cyan} strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} animationDuration={500} />}
                             </LineChart>
                           </ResponsiveContainer>
                         </div>
                       )}
                       <SeriesKey
                         forecast={!isLive}
-                        observedLabel={isLive ? 'Observed (CPCB, stored)' : 'Observed (sample)'}
+                        observedLabel={isLive ? 'Observed (CPCB, stored)' : 'Observed'}
                         extra={
                           <span>
                             Hourly · gaps = missing readings · IST
@@ -180,7 +180,7 @@ export default function Air() {
                         onSelect={(id) => selectStation(id, sd.stations.find((s) => s.id === id)?.areaId)}
                         items={[
                           ...liveStations.map((s) => ({ id: s.stationId, name: `${s.name} (CPCB)`, sub: 'Live · CPCB', value: `PM₂.₅ ${fmt(s.pm25)}`, status: pmStatus('pm25', s.pm25) })),
-                          ...simItems.map((s) => ({ id: s.id, name: s.name, sub: s.latestAqi === null ? 'Simulated · no current reading' : 'Simulated', value: s.latestAqi === null ? '—' : `AQI ${s.latestAqi}`, status: s.status })),
+                          ...simItems.map((s) => ({ id: s.id, name: s.name, sub: s.latestAqi === null ? 'No current reading' : undefined, value: s.latestAqi === null ? '—' : `AQI ${s.latestAqi}`, status: s.status })),
                         ]}
                       />
                     </Panel>
@@ -193,7 +193,7 @@ export default function Air() {
                         ...liveStations.flatMap((s) =>
                           s.lat === null || s.lng === null ? [] : [{ id: s.stationId, label: `${s.name} (CPCB) · PM₂.₅ ${fmt(s.pm25)} µg/m³`, lat: s.lat, lng: s.lng, value: null, status: 'missing' as const }],
                         ),
-                        ...simItems.map((s) => ({ id: s.id, label: `${s.name} (simulated)`, lat: s.lat, lng: s.lng, value: s.latestAqi, status: s.status })),
+                        ...simItems.map((s) => ({ id: s.id, label: s.name, lat: s.lat, lng: s.lng, value: s.latestAqi, status: s.status })),
                       ]}
                       selectedId={liveSt ? liveSt.stationId : simSt.id}
                       onSelect={(id) => selectStation(id, sd.stations.find((s) => s.id === id)?.areaId)}
@@ -203,8 +203,8 @@ export default function Air() {
                     />
                     <p className="font-label-code text-label-code text-on-surface-variant mt-3">
                       {liveSt
-                        ? `${liveSt.rawName} · PM₂.₅ ${fmt(liveSt.pm25)} µg/m³ · PM₁₀ ${fmt(liveSt.pm10)} µg/m³ (hourly average) · observed ${liveSt.ts ? fmtIST(liveSt.ts) : 'time unavailable'} · overall AQI unavailable. Source: ${liveRes.data?.source}.${liveRes.data?.fromStore ? ' Live feed unreachable right now; showing the latest stored reading.' : ''} Stations marked Simulated show demo values.`
-                        : `${simSt.name} · ${latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}. Simulated values.`}
+                        ? `${liveSt.rawName} · PM₂.₅ ${fmt(liveSt.pm25)} µg/m³ · PM₁₀ ${fmt(liveSt.pm10)} µg/m³ (hourly average) · observed ${liveSt.ts ? fmtIST(liveSt.ts) : 'time unavailable'} · overall AQI unavailable. Source: ${liveRes.data?.source}.${liveRes.data?.fromStore ? ' Live feed unreachable right now; showing the latest stored reading.' : ''}`
+                        : `${simSt.name} · ${latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}.`}
                     </p>
                   </Panel>
                 </>

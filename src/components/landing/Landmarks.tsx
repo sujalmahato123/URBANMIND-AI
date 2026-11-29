@@ -22,7 +22,7 @@ interface Mark {
 
 const MARKS: Mark[] = [
   {
-    n: '01', tag: 'DEMO SCENARIO', color: 'text-primary-container', dot: 'bg-primary-container',
+    n: '01', tag: 'SCENARIO', color: 'text-primary-container', dot: 'bg-primary-container',
     title: 'Meridian Tower & Sector V Ring',
     body: 'Multi-objective neural controller coordinating 38 connected intersections and 4 corporate park arteries. Synchronous real-time signal throttling reduces idle combustion spikes by 24.8%.',
     stats: [['TYPE', 'CIVIC CORE'], ['SENSORS', '1,420 UNITS'], ['LATENCY', '18ms EDGE', 'text-primary-container']],

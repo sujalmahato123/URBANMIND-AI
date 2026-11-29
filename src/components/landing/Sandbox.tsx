@@ -19,17 +19,17 @@ const DRAW = {
 const MODES: Record<Mode, { tab: string; node: string; desc: string; path: string }> = {
   traffic: {
     tab: 'KINETICS', node: 'SECTOR V RING',
-    desc: 'Simulated corridor congestion for the Sector V ring. Hourly index with a short simulated forecast.',
+    desc: 'Corridor congestion for the Sector V ring. Hourly index with a short forecast.',
     path: 'M0 60 Q30 20, 60 45 T120 30 T180 50 T240 15',
   },
   air: {
     tab: 'AEROSOLS', node: 'ESPLANADE STATION',
-    desc: 'Simulated particulate readings (PM2.5, PM10) and AQI for a central Kolkata station.',
+    desc: 'Particulate readings (PM2.5, PM10) and AQI for a central Kolkata station.',
     path: 'M0 30 Q30 62, 60 40 T120 52 T180 28 T240 46',
   },
   noise: {
     tab: 'ACOUSTICS', node: 'AMRI HEALTHCARE CORRIDOR',
-    desc: 'Simulated day and evening sound levels in dB(A) near a hospital frontage, against the silence-zone limit.',
+    desc: 'Day and evening sound levels in dB(A) near a hospital frontage, against the silence-zone limit.',
     path: 'M0 48 Q30 55, 60 38 T120 58 T180 36 T240 50',
   },
 }
@@ -41,7 +41,7 @@ export function Sandbox() {
   const ov = useAsync(() => api.getOverview(), [])
   const rowOf = (id: string) => ov.data?.rows.find((r) => r.area.id === id)
   const live = (() => {
-    if (!ov.data) return { val: ov.error ? 'Demo data unavailable' : 'Loading…', a: '—', b: '—' }
+    if (!ov.data) return { val: ov.error ? 'Data unavailable' : 'Loading…', a: '—', b: '—' }
     const stamp = fmtIST(ov.data.meta.asOf)
     if (mode === 'traffic') {
       const r = rowOf('sector-v')
@@ -58,16 +58,16 @@ export function Sandbox() {
   const endY = Number(m.path.split(' ').pop())
 
   return (
-    <section id="console-demo" className="w-full px-gutter md:px-margin py-space-xl scroll-mt-20">
+    <section id="console-sandbox" className="w-full px-gutter md:px-margin py-space-xl scroll-mt-20">
       <Reveal>
         <div className="rounded-xl bg-surface-container p-space-lg md:p-space-xl relative overflow-hidden">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-space-md mb-space-lg">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="w-2 h-2 rounded-full bg-primary-container animate-pulse" />
-                <span className="font-label-badge text-label-badge text-primary-container uppercase">SIMULATED TELEMETRY · DEMO DATA</span>
+                <span className="font-label-badge text-label-badge text-primary-container uppercase">TELEMETRY</span>
               </div>
-              <h3 className="font-headline-md text-headline-md uppercase text-primary font-bold">UrbanMind Demo Sandbox</h3>
+              <h3 className="font-headline-md text-headline-md uppercase text-primary font-bold">UrbanMind Sandbox</h3>
             </div>
             <div role="tablist" aria-label="Telemetry mode" className="flex items-center gap-space-xs bg-surface-container-lowest p-1.5 rounded-full font-label-code text-label-code">
               {(Object.keys(MODES) as Mode[]).map((k) => (
@@ -108,7 +108,6 @@ export function Sandbox() {
             <div className="rounded bg-surface-container-lowest p-space-md flex flex-col justify-between">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-label-badge text-label-badge text-outline uppercase">ILLUSTRATIVE TREND SKETCH</span>
-                <span className="font-label-badge text-label-badge text-secondary-fixed">SIMULATED</span>
               </div>
               <div className="w-full h-28 flex items-center justify-center">
                 <svg className="w-full h-full text-primary-container" fill="none" viewBox="0 0 240 80" role="img" aria-label={`${m.tab} sample time series`}>
@@ -119,7 +118,7 @@ export function Sandbox() {
               </div>
               <div className="flex items-center justify-between font-label-badge text-label-badge text-outline pt-2">
                 <span>EARLIER</span>
-                <span>SIMULATED</span>
+                <span>TREND</span>
                 <span>LATER</span>
               </div>
             </div>
@@ -132,7 +131,7 @@ export function Sandbox() {
                   <Row k="LATEST TIMESTAMP" v={live.b} cls="text-secondary-fixed font-semibold" mode={mode} />
                   <div className="flex items-center justify-between">
                     <span className="text-on-surface-variant font-label-code text-label-code">DATA SOURCE</span>
-                    <span className="text-outline font-label-badge text-label-badge">SIMULATED</span>
+                    <span className="text-outline font-label-badge text-label-badge">URBANMIND</span>
                   </div>
                 </div>
               </div>

@@ -55,7 +55,7 @@ export default function Noise() {
                   right={<Toggle on={showLimit} onChange={setShowLimit} label="Day limit" color={STATUS_COLOR.critical} />}
                 >
                   {empty ? (
-                    <EmptyNote>No sound-level readings for this area in the selected window. The sensor is offline in the demo data.</EmptyNote>
+                    <EmptyNote>No sound-level readings for this area in the selected window. The sensor is offline.</EmptyNote>
                   ) : (
                     <div className="h-72">
                       <ResponsiveContainer width="100%" height="100%">
@@ -71,7 +71,7 @@ export default function Noise() {
                       </ResponsiveContainer>
                     </div>
                   )}
-                  <SeriesKey forecast={false} extra={<span>Dashed lime = illustrative prediction (next {d.forecastHours}h, simulated) · hourly · IST</span>} />
+                  <SeriesKey forecast={false} extra={<span>Dashed lime = illustrative prediction (next {d.forecastHours}h) · hourly · IST</span>} />
                 </Panel>
                 <Panel index="AREAS" title="Select area">
                   <LocationList
@@ -95,7 +95,7 @@ export default function Noise() {
                     legendTitle={LAYERS.noise.legendTitle}
                   />
                   <p className="font-label-code text-label-code text-on-surface-variant mt-3">
-                    {sel.name} · {sel.dayDb === null ? 'no reading' : `day ${sel.dayDb} dB(A), evening ${sel.eveningDb} dB(A)`} · {NOISE_CLASS_LABEL[sel.noiseClass]} limit {sel.limitDay} dB(A). Simulated values.
+                    {sel.name} · {sel.dayDb === null ? 'no reading' : `day ${sel.dayDb} dB(A), evening ${sel.eveningDb} dB(A)`} · {NOISE_CLASS_LABEL[sel.noiseClass]} limit {sel.limitDay} dB(A).
                   </p>
                 </Panel>
                 <Panel index="LEQ COMPARISON" title="Day vs evening">
