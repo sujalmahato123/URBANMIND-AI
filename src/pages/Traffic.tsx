@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { PointMap } from '../components/dashboard/PointMap'
-import { DataState, EmptyNote, KpiGrid, PageHeader, Panel, Segmented, SeriesKey, StatusDot, Toggle, CHART, STATUS_COLOR, chartTooltipStyle } from '../components/dashboard/ui'
+import { DataState, EmptyNote, KpiGrid, PageHeader, Panel, Segmented, SeriesKey, StatusDot, Toggle, Unit, CHART, STATUS_COLOR, chartTooltipStyle } from '../components/dashboard/ui'
 import { Icon } from '../components/ui/Icon'
 import { useCity } from '../context/CityContext'
 import { useAsync } from '../hooks/useAsync'
@@ -78,7 +78,7 @@ export default function Traffic() {
                 <Panel
                   className="xl:col-span-2"
                   index={`HOURLY · ${sel.name.toUpperCase()}`}
-                  title={metric === 'congestion' ? 'Congestion index (0–100)' : 'Average speed (km/h)'}
+                  title={metric === 'congestion' ? 'Congestion index (0–100)' : <>Average speed <Unit>(km/h)</Unit></>}
                   right={
                     <Segmented
                       label="Traffic metric"

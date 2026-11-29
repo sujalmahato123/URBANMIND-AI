@@ -3,7 +3,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import type { AirLatestOk, LiveStation } from '../../server/air'
 import type { HistoryPoint } from '../../server/store'
 import { PointMap } from '../components/dashboard/PointMap'
-import { DataState, EmptyNote, KpiGrid, LocationList, PageHeader, Panel, Segmented, SeriesKey, Toggle, CHART, STATUS_COLOR, chartTooltipStyle } from '../components/dashboard/ui'
+import { DataState, EmptyNote, KpiGrid, LocationList, PageHeader, Panel, Segmented, SeriesKey, Toggle, Unit, CHART, STATUS_COLOR, chartTooltipStyle } from '../components/dashboard/ui'
 import { useCity } from '../context/CityContext'
 import { useAsync } from '../hooks/useAsync'
 import { LAYERS, aqiStatus } from '../lib/scales'
@@ -137,7 +137,7 @@ export default function Air() {
                     <Panel
                       className="xl:col-span-2"
                       index={`HOURLY · ${name.toUpperCase()}`}
-                      title={`${LABEL[pol]} (µg/m³)`}
+                      title={<>{LABEL[pol]} <Unit>(µg/m³)</Unit></>}
                       right={
                         <div className="flex flex-wrap items-center gap-2 justify-end">
                           <Segmented label="Pollutant" value={pol} onChange={setPol} options={(Object.keys(LABEL) as Pol[]).map((k) => ({ value: k, label: LABEL[k] }))} />

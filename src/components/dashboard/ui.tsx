@@ -47,7 +47,10 @@ export function PageHeader({ eyebrow, title, meta, children }: { eyebrow: string
   )
 }
 
-export function Panel({ title, index, right, children, className = '' }: { title?: string; index?: string; right?: ReactNode; children: ReactNode; className?: string }) {
+/** Keeps a measurement unit exactly as written inside an uppercase heading (CSS uppercase turns "µg/m³" into "MG/M³", "dB" into "DB", "km/h" into "KM/H"). */
+export const Unit = ({ children }: { children: ReactNode }) => <span className="normal-case">{children}</span>
+
+export function Panel({ title, index, right, children, className = '' }: { title?: ReactNode; index?: string; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`rounded-lg bg-surface-container p-space-lg ${className}`}>
       {(title || right) && (

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { PointMap } from '../components/dashboard/PointMap'
-import { DataState, EmptyNote, KpiGrid, LocationList, PageHeader, Panel, Segmented, SeriesKey, Toggle, CHART, STATUS_COLOR, chartTooltipStyle } from '../components/dashboard/ui'
+import { DataState, EmptyNote, KpiGrid, LocationList, PageHeader, Panel, Segmented, SeriesKey, Toggle, Unit, CHART, STATUS_COLOR, chartTooltipStyle } from '../components/dashboard/ui'
 import { NOISE_CLASS_LABEL } from '../data/fixtures'
 import { useCity } from '../context/CityContext'
 import { useAsync } from '../hooks/useAsync'
@@ -51,7 +51,7 @@ export default function Noise() {
                 <Panel
                   className="xl:col-span-2"
                   index={`HOURLY LEVEL · ${sel.name.toUpperCase()}`}
-                  title="Sound level dB(A)"
+                  title={<>Sound level <Unit>dB(A)</Unit></>}
                   right={<Toggle on={showLimit} onChange={setShowLimit} label="Day limit" color={STATUS_COLOR.critical} />}
                 >
                   {empty ? (
