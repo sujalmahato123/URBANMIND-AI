@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAsync } from '../../hooks/useAsync'
+import { useHourKey } from '../../hooks/useNow'
 import { answer, GREETING, SUGGESTIONS, type BotReply } from '../../lib/chatbot'
 import { CHAT_OPEN_EVENT, robotBus } from '../../lib/robotBus'
 import { api } from '../../services/api'
@@ -38,7 +39,8 @@ export function ChatAssistant() {
   const [msgs, setMsgs] = useState<Msg[]>([{ id: 0, role: 'bot', reply: GREETING }])
   const [draft, setDraft] = useState('')
   const [typing, setTyping] = useState(false)
-  const overview = useAsync(() => api.getOverview(), [])
+  const hourKey = useHourKey()
+  const overview = useAsync(() => api.getOverview(), [hourKey])
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const nextId = useRef(1)

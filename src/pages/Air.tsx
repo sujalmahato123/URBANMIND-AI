@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { AirLatestOk, LiveStation } from '../../server/air'
 import type { HistoryPoint } from '../../server/store'
@@ -6,6 +6,7 @@ import { PointMap } from '../components/dashboard/PointMap'
 import { DataState, EmptyNote, KpiGrid, LocationList, PageHeader, Panel, Segmented, SeriesKey, Toggle, Unit, CHART, STATUS_COLOR, chartTooltipStyle } from '../components/dashboard/ui'
 import { useCity } from '../context/CityContext'
 import { useAsync } from '../hooks/useAsync'
+import { useHourKey, useTick } from '../hooks/useNow'
 import { LAYERS, aqiStatus } from '../lib/scales'
 import { chartRows, hasData } from '../lib/series'
 import { fmtIST } from '../lib/time'
@@ -66,19 +67,25 @@ export default function Air() {
   const [pol, setPol] = useState<Pol>('pm25')
   const [showLimit, setShowLimit] = useState(true)
   const [liveSel, setLiveSel] = useState<string | null>(null)
-  const stations = useAsync(() => api.listAirStations(), [])
+  const hourKey = useHourKey()
+  const poll = useTick(300_000) // real CPCB data is re-read every 5 minutes
+  const stations = useAsync(() => api.listAirStations(), [hourKey])
   const stationId = `${zone.id}-aq`
   // Flow a backend will mirror: station selection -> latest readings -> historical series.
-  const detail = useAsync(() => Promise.all([api.getAirLatest(stationId), api.getAirHistory(stationId, Number(hours))]), [stationId, hours])
+  const detail = useAsync(() => Promise.all([api.getAirLatest(stationId), api.getAirHistory(stationId, Number(hours))]), [stationId, hours, hourKey])
 
   // Real CPCB readings (server-side /api/air). Any failure resolves to null and the page keeps its simulated stations.
-  const liveRes = useAsync(() => fetch('/api/air').then((r) => (r.ok ? (r.json() as Promise<AirLatestOk>) : null)).catch(() => null), [])
-  const liveStations: LiveStation[] = liveRes.data?.stations ?? []
+  const liveRes = useAsync(() => fetch('/api/air').then((r) => (r.ok ? (r.json() as Promise<AirLatestOk>) : null)).catch(() => null), [poll])
+  // Keep the last good answer so a failed refresh does not make the live stations disappear.
+  const lastLive = useRef<AirLatestOk | null>(null)
+  if (liveRes.data) lastLive.current = liveRes.data
+  const liveData = liveRes.data ?? lastLive.current
+  const liveStations: LiveStation[] = liveData?.stations ?? []
   useEffect(() => setLiveSel(null), [zone.id])
   const zoneLiveId = ZONE_LIVE[zone.id]
   const liveSt = liveStations.find((s) => s.stationId === (liveSel ?? zoneLiveId)) ?? null
   // Stored real history for the selected live station.
-  const histLive = useAsync<HistoryState | null>(() => (liveSt ? fetchHistory(liveSt.stationId, hours) : Promise.resolve(null)), [liveSt?.stationId, hours])
+  const histLive = useAsync<HistoryState | null>(() => (liveSt ? fetchHistory(liveSt.stationId, hours) : Promise.resolve(null)), [liveSt?.stationId, hours, poll])
 
   const selectStation = (id: string, simAreaId?: string) => {
     if (id.startsWith('cpcb-')) {
@@ -111,7 +118,7 @@ export default function Air() {
               const rows = isLive ? liveRows : chartRows(hist.readings, pol, long)
               const liveMsg = !isLive
                 ? null
-                : histLive.loading
+                : histLive.loading && !histLive.data
                   ? 'Loading stored readings…'
                   : !hs || !hs.ok
                     ? `Stored history is unavailable (${hs && !hs.ok ? hs.error : 'request failed'}). The latest reading is still real.`
@@ -203,7 +210,7 @@ export default function Air() {
                     />
                     <p className="font-label-code text-label-code text-on-surface-variant mt-3">
                       {liveSt
-                        ? `${liveSt.rawName} · PM₂.₅ ${fmt(liveSt.pm25)} µg/m³ · PM₁₀ ${fmt(liveSt.pm10)} µg/m³ (hourly average) · observed ${liveSt.ts ? fmtIST(liveSt.ts) : 'time unavailable'} · overall AQI unavailable. Source: ${liveRes.data?.source}.${liveRes.data?.fromStore ? ' Live feed unreachable right now; showing the latest stored reading.' : ''}`
+                        ? `${liveSt.rawName} · PM₂.₅ ${fmt(liveSt.pm25)} µg/m³ · PM₁₀ ${fmt(liveSt.pm10)} µg/m³ (hourly average) · observed ${liveSt.ts ? fmtIST(liveSt.ts) : 'time unavailable'} · overall AQI unavailable. Source: ${liveData?.source}.${liveData?.fromStore ? ' Live feed unreachable right now; showing the latest stored reading.' : ''}`
                         : `${simSt.name} · ${latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}.`}
                     </p>
                   </Panel>

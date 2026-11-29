@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ReactNode } from 'react'
-import { fmtIST } from '../../lib/time'
+import { useNow } from '../../hooks/useNow'
+import { fmtNowIST } from '../../lib/time'
 import type { DemoMeta, Kpi, Status } from '../../services/types'
 import { Icon } from '../ui/Icon'
 
@@ -19,7 +20,18 @@ export const CHART = {
   grid: 'rgb(var(--chart-grid))',
 }
 
-export function PageHeader({ eyebrow, title, meta, children }: { eyebrow: string; title: string; meta?: DemoMeta; children?: ReactNode }) {
+/** Live Asia/Kolkata date and time, ticking every second. */
+export function LiveClock() {
+  const now = useNow(1000)
+  return (
+    <span className="inline-flex items-center gap-1.5 font-label-badge text-label-badge text-outline uppercase tabular-nums" aria-label="Current date and time in India">
+      <span className="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse" />
+      {fmtNowIST(now)}
+    </span>
+  )
+}
+
+export function PageHeader({ eyebrow, title, children }: { eyebrow: string; title: string; meta?: DemoMeta; children?: ReactNode }) {
   return (
     <div className="flex flex-col md:flex-row md:items-end justify-between gap-space-md mb-space-lg">
       <div>
@@ -27,7 +39,7 @@ export function PageHeader({ eyebrow, title, meta, children }: { eyebrow: string
         <h1 className="font-headline-lg text-headline-lg-mobile md:text-headline-md uppercase text-primary tracking-tight font-bold">{title}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-space-sm">
-        {meta && <span className="font-label-badge text-label-badge text-outline uppercase">As of {fmtIST(meta.asOf)}</span>}
+        <LiveClock />
         {children}
       </div>
     </div>

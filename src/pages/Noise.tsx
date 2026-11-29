@@ -5,6 +5,7 @@ import { DataState, EmptyNote, KpiGrid, LocationList, PageHeader, Panel, Segment
 import { NOISE_CLASS_LABEL } from '../data/fixtures'
 import { useCity } from '../context/CityContext'
 import { useAsync } from '../hooks/useAsync'
+import { useHourKey } from '../hooks/useNow'
 import { LAYERS, noiseStatus } from '../lib/scales'
 import { chartRows, hasData, observedValues } from '../lib/series'
 import { api } from '../services/api'
@@ -19,7 +20,8 @@ const WINDOWS = [
 export default function Noise() {
   const { zone, setZoneId } = useCity()
   const [hours, setHours] = useState('24')
-  const state = useAsync(() => api.getNoise(zone.id, Number(hours)), [zone.id, hours])
+  const hourKey = useHourKey()
+  const state = useAsync(() => api.getNoise(zone.id, Number(hours)), [zone.id, hours, hourKey])
   const [showLimit, setShowLimit] = useState(true)
 
   return (

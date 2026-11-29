@@ -5,6 +5,7 @@ import { DataState, KpiGrid, LocationList, PageHeader, Panel, Segmented } from '
 import { Icon } from '../components/ui/Icon'
 import { useCity } from '../context/CityContext'
 import { useAsync } from '../hooks/useAsync'
+import { useHourKey } from '../hooks/useNow'
 import { LAYERS, NOISE_LIMITS, aqiCategory, aqiStatus, coverageStatus, noiseStatus, trafficBand, trafficStatus } from '../lib/scales'
 import { api } from '../services/api'
 import type { AreaSnapshot, Kpi, Layer, MapPoint } from '../services/types'
@@ -23,7 +24,8 @@ const fmt = (v: number | null, l: Layer) => (v === null ? '—' : l === 'traffic
 
 export default function Overview() {
   const { zone, setZoneId } = useCity()
-  const state = useAsync(() => api.getOverview(), [])
+  const hourKey = useHourKey()
+  const state = useAsync(() => api.getOverview(), [hourKey])
   const [layer, setLayer] = useState<Layer>('traffic')
   const L = LAYERS[layer]
 

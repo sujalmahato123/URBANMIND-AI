@@ -4,6 +4,7 @@ import { PointMap } from '../components/dashboard/PointMap'
 import { DataState, EmptyNote, KpiGrid, LocationList, PageHeader, Panel, Segmented, SeriesKey, Toggle, CHART, chartTooltipStyle } from '../components/dashboard/ui'
 import { useCity } from '../context/CityContext'
 import { useAsync } from '../hooks/useAsync'
+import { useHourKey } from '../hooks/useNow'
 import { LAYERS, NDVI_LEGEND, ndviStatus } from '../lib/scales'
 import { chartRows, hasData, observedValues } from '../lib/series'
 import { fmtDateIST } from '../lib/time'
@@ -23,7 +24,8 @@ export default function Green() {
   const [months, setMonths] = useState('12')
   const [layer, setLayer] = useState<MapLayer>('ndvi')
   const [showTarget, setShowTarget] = useState(true)
-  const state = useAsync(() => api.getGreen(zone.id, Number(months)), [zone.id, months])
+  const hourKey = useHourKey()
+  const state = useAsync(() => api.getGreen(zone.id, Number(months)), [zone.id, months, hourKey])
 
   return (
     <>

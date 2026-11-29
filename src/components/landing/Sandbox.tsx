@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Reveal } from '../motion/Reveal'
 import { Icon } from '../ui/Icon'
 import { useAsync } from '../../hooks/useAsync'
+import { useHourKey } from '../../hooks/useNow'
 import { fmtIST } from '../../lib/time'
 import { aqiCategory, trafficBand } from '../../lib/scales'
 import { api } from '../../services/api'
@@ -38,7 +39,8 @@ export function Sandbox() {
   const [mode, setMode] = useState<Mode>('traffic')
   const reduce = useReducedMotion()
   const m = MODES[mode]
-  const ov = useAsync(() => api.getOverview(), [])
+  const hourKey = useHourKey()
+  const ov = useAsync(() => api.getOverview(), [hourKey])
   const rowOf = (id: string) => ov.data?.rows.find((r) => r.area.id === id)
   const live = (() => {
     if (!ov.data) return { val: ov.error ? 'Data unavailable' : 'Loading…', a: '—', b: '—' }

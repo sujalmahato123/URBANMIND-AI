@@ -7,7 +7,6 @@ import type { NoiseClass, Zone } from '../services/types'
 
 export const DEMO_SOURCE = 'UrbanMind deterministic demo fixtures (no live sensors, no model inference)'
 /** Latest "observed" timestamp of the demo dataset. Later timestamps are simulated forecast. */
-export const AS_OF = '2026-11-27T22:00:00+05:30'
 export const FORECAST_HOURS = 6
 
 export const AREAS: Zone[] = [

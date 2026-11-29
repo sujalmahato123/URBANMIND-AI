@@ -5,6 +5,7 @@ import { DataState, EmptyNote, KpiGrid, PageHeader, Panel, Segmented, SeriesKey,
 import { Icon } from '../components/ui/Icon'
 import { useCity } from '../context/CityContext'
 import { useAsync } from '../hooks/useAsync'
+import { useHourKey } from '../hooks/useNow'
 import { LAYERS, trafficBand } from '../lib/scales'
 import { chartRows, hasData, observedValues } from '../lib/series'
 import { api } from '../services/api'
@@ -21,7 +22,8 @@ const WINDOWS = [
 export default function Traffic() {
   const { zone, setZoneId } = useCity()
   const [hours, setHours] = useState('24')
-  const state = useAsync(() => api.getTraffic(zone.id, Number(hours)), [zone.id, hours])
+  const hourKey = useHourKey()
+  const state = useAsync(() => api.getTraffic(zone.id, Number(hours)), [zone.id, hours, hourKey])
   const [metric, setMetric] = useState<Metric>('congestion')
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'congestion', dir: -1 })
   const [onlyIssues, setOnlyIssues] = useState(false)

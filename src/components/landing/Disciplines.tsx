@@ -5,6 +5,7 @@ import { Reveal } from '../motion/Reveal'
 import { ScrollWords } from '../motion/ScrollWords'
 import { Icon } from '../ui/Icon'
 import { useAsync } from '../../hooks/useAsync'
+import { useHourKey } from '../../hooks/useNow'
 import { api } from '../../services/api'
 
 const dash = 'group-hover:animate-um-dash'
@@ -101,7 +102,8 @@ const SAMPLE: Record<string, { label: string; text: (r: { traffic: number | null
 }
 
 export function Disciplines() {
-  const overview = useAsync(() => api.getOverview(), [])
+  const hourKey = useHourKey()
+  const overview = useAsync(() => api.getOverview(), [hourKey])
   const sampleFor = (to: string) => {
     const s = SAMPLE[to]
     const row = overview.data?.rows.find((r) => r.area.id === s.area)

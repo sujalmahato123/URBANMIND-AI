@@ -1,4 +1,4 @@
-import { AIR_STATIONS, AREAS, AS_OF, CORRIDORS, DEMO_SOURCE, FORECAST_HOURS, GREEN_SITES, NOISE_SITES } from '../data/fixtures'
+import { AIR_STATIONS, AREAS, CORRIDORS, DEMO_SOURCE, FORECAST_HOURS, GREEN_SITES, NOISE_SITES } from '../data/fixtures'
 import { NOISE_LIMITS, aqiCategory, aqiStatus, coverageStatus, ndviStatus, noiseStatus, pm25ToAqi, trafficStatus } from '../lib/scales'
 import type {
   AirHistory,
@@ -25,10 +25,13 @@ import type {
  */
 
 const IST_MS = 5.5 * 3600_000
-const AS_OF_MS = Date.parse(AS_OF)
-const AS_OF_HOUR = new Date(AS_OF_MS + IST_MS).getUTCHours()
+const HOUR_MS = 3600_000
+/** Hours since the epoch in the IST frame; its value mod 24 is the IST clock hour. "Now" = the current IST hour. */
+const nowHour = () => Math.floor((Date.now() + IST_MS) / HOUR_MS)
+/** UTC ms of the start of the current IST hour: the latest reading time (k = 0). */
+const asOfMs = () => nowHour() * HOUR_MS - IST_MS
 
-const meta = (): DemoMeta => ({ demo: true, label: 'Demo data · Simulated', provider: 'demo-fixtures', source: DEMO_SOURCE, timezone: 'Asia/Kolkata', asOf: AS_OF })
+const meta = (): DemoMeta => ({ demo: true, label: 'Demo data · Simulated', provider: 'demo-fixtures', source: DEMO_SOURCE, timezone: 'Asia/Kolkata', asOf: isoIST(asOfMs()) })
 const wait = <T,>(v: T, ms = 120): Promise<T> => new Promise((r) => setTimeout(() => r(v), ms))
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
@@ -38,9 +41,9 @@ function isoIST(ms: number): string {
   return new Date(ms + IST_MS).toISOString().replace('Z', '+05:30')
 }
 /** Hour offset relative to asOf -> timestamp / IST clock hour. */
-const tsAt = (k: number) => isoIST(AS_OF_MS + k * 3600_000)
-const hourAt = (k: number) => (((AS_OF_HOUR + k) % 24) + 24) % 24
-const dayAt = (k: number) => Math.floor((AS_OF_HOUR + k) / 24)
+const tsAt = (k: number) => isoIST(asOfMs() + k * HOUR_MS)
+const hourAt = (k: number) => (((nowHour() + k) % 24) + 24) % 24
+const dayAt = (k: number) => Math.floor((nowHour() + k) / 24)
 
 function hash01(s: string): number {
   let h = 2166136261
@@ -54,6 +57,8 @@ function hash01(s: string): number {
   return (h >>> 0) / 4294967296
 }
 const jitter = (seed: string, k: number) => hash01(`${seed}:${k}`) - 0.5
+/** Same, but tied to the absolute hour so a reading keeps its value while the window slides forward with time. */
+const jitterH = (seed: string, k: number) => jitter(seed, nowHour() + k)
 
 const area = (id: string): Zone => AREAS.find((a) => a.id === id) ?? AREAS[0]
 const gauss = (h: number, mu: number, v: number) => Math.exp(-((h - mu) ** 2) / v)
@@ -72,7 +77,7 @@ function build(windowHours: number, fn: (k: number, kind: 'observed' | 'forecast
 const rush = (h: number) => 0.3 + 0.5 * gauss(h, 9, 6) + 0.55 * gauss(h, 18, 7) + 0.18 * gauss(h, 22, 5)
 
 function congestionAt(base: number, id: string, k: number, kind: 'observed' | 'forecast'): number {
-  const noise = kind === 'forecast' ? 0 : jitter(`tr:${id}`, k) * 9
+  const noise = kind === 'forecast' ? 0 : jitterH(`tr:${id}`, k) * 9
   return round(clamp(base * rush(hourAt(k)) * 100 * 0.95 + noise, 3, 98), 0)
 }
 
@@ -115,12 +120,12 @@ function pm25At(fx: (typeof AIR_STATIONS)[number], k: number, kind: 'observed' |
   const h = hourAt(k)
   const s = 0.74 + 0.4 * gauss(h, 9, 8) + 0.38 * gauss(h, 21, 9) + 0.12 * gauss(h, 2, 12)
   const daily = 0.92 + 0.16 * hash01(`aqd:${fx.areaId}:${dayAt(k)}`)
-  const noise = kind === 'forecast' ? 0 : jitter(`aq:${fx.areaId}`, k) * 8
+  const noise = kind === 'forecast' ? 0 : jitterH(`aq:${fx.areaId}`, k) * 8
   return round(clamp(fx.basePm25 * 0.8 * s * daily + noise, 5, 400), 1)
 }
 const stationId = (areaId: string) => `${areaId}-aq`
 const stationFx = (id: string) => AIR_STATIONS.find((s) => stationId(s.areaId) === id) ?? AIR_STATIONS[0]
-const pm10Of = (pm: number, areaId: string, k: number, kind: 'observed' | 'forecast') => round(pm * 1.6 + (kind === 'forecast' ? 0 : jitter(`pm10:${areaId}`, k) * 10), 1)
+const pm10Of = (pm: number, areaId: string, k: number, kind: 'observed' | 'forecast') => round(pm * 1.6 + (kind === 'forecast' ? 0 : jitterH(`pm10:${areaId}`, k) * 10), 1)
 
 async function listAirStations(): Promise<{ meta: DemoMeta; stations: AirStation[] }> {
   const stations = AIR_STATIONS.map<AirStation>((fx) => {
@@ -159,7 +164,7 @@ async function getAirHistory(id: string, windowHours: number): Promise<AirHistor
 const noiseOffset = (h: number) => (h >= 22 || h < 6 ? -9 : h >= 18 ? -1.5 : 3 * gauss(h, 9, 8) + 2.5 * gauss(h, 17, 6) - 0.5)
 function dbAt(fx: (typeof NOISE_SITES)[number], k: number, kind: 'observed' | 'forecast'): number | null {
   if (fx.offline) return null
-  const noise = kind === 'forecast' ? 0 : jitter(`nz:${fx.areaId}`, k) * 2.4
+  const noise = kind === 'forecast' ? 0 : jitterH(`nz:${fx.areaId}`, k) * 2.4
   return round(fx.baseDb + noiseOffset(hourAt(k)) + noise, 1)
 }
 /** Energy-average level over a set of hour offsets. */
@@ -176,9 +181,11 @@ function leq(fx: (typeof NOISE_SITES)[number], from: number, to: number): number
 const noiseSiteOf = (fx: (typeof NOISE_SITES)[number]): NoiseSite => {
   const a = area(fx.areaId)
   const lim = NOISE_LIMITS[a.noiseClass]
-  // asOf = 22:00 -> day (06-17) = k -16..-5, evening (18-21) = k -4..-1
-  const dayDb = leq(fx, -16, -5)
-  const eveningDb = leq(fx, -4, -1)
+  // Most recent evening block (18:00-21:00 IST) and the 12 daytime hours (06:00-17:00) before it, found from the real clock.
+  const evStart = -((((hourAt(0) - 18) % 24) + 24) % 24)
+  const evEnd = Math.min(evStart + 3, 0)
+  const dayDb = leq(fx, evStart - 12, evStart - 1)
+  const eveningDb = leq(fx, evStart, evEnd)
   return {
     id: `${a.id}-noise`,
     areaId: a.id,
@@ -206,7 +213,7 @@ async function getNoise(areaId: string, windowHours: number): Promise<NoiseData>
 const MONTHS = 24
 /** Mid-month anchors, `back` = 0 is the month of asOf. */
 function monthAnchor(back: number): { ts: string; month: number } {
-  const d = new Date(AS_OF_MS + IST_MS)
+  const d = new Date(asOfMs() + IST_MS)
   const dt = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 15, 11, 0, 0))
   return { ts: isoIST(dt.getTime() - IST_MS), month: dt.getUTCMonth() }
 }
