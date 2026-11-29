@@ -8,3 +8,6 @@ dist
 !.env.example
 .claude/settings.local.json
 .data
+
+# macOS pasted text clippings
+*.textClipping

@@ -33,7 +33,7 @@ const feed = (records: unknown[], status = 200): typeof fetch => (async () => ne
 const good = [
   rec('Ballygunge, Kolkata - WBPCB', 'PM2.5', '114'),
   rec('Ballygunge, Kolkata - WBPCB', 'PM10', '126'),
-  rec('Ballygunge, Kolkata - WBPCB', 'NO2', '83'), // not a stored pollutant
+  rec('Ballygunge, Kolkata - WBPCB', 'NO2', '83'), // stored since all pollutants are collected
   rec('Victoria, Kolkata - WBPCB', 'PM2.5', 'NA'), // missing value
   rec('Victoria, Kolkata - WBPCB', 'PM10', '-5'), // negative
   rec('Jadavpur, Kolkata - WBPCB', 'PM10', '99999'), // implausible
@@ -48,18 +48,18 @@ check('ingest disabled when CRON_SECRET unset -> 503', (await ingest({ ...env, C
 const auth = `Bearer ${env.CRON_SECRET}`
 const r1 = (await ingest(env, auth, feed(good))).body as { inserted: number; fetched: number; skippedInvalid: number }
 const r2 = (await ingest(env, auth, feed(good))).body as { inserted: number; duplicates: number }
-check('first ingest stores valid PM rows only', r1.inserted === 3 && r1.fetched === 3, JSON.stringify(r1))
+check('first ingest stores every valid pollutant row (PM2.5, PM10, NO2, ...)', r1.inserted === 4 && r1.fetched === 4, JSON.stringify(r1))
 check('invalid rows are skipped', r1.skippedInvalid === 4)
-check('second ingest is idempotent (0 new rows)', r2.inserted === 0 && r2.duplicates === 3, JSON.stringify(r2))
+check('second ingest is idempotent (0 new rows)', r2.inserted === 0 && r2.duplicates === 4, JSON.stringify(r2))
 const cnt = Number((await db.query<{ n: string }>('SELECT count(*) AS n FROM air_observations')).rows[0].n)
-check('no duplicate rows in table', cnt === 3, `rows=${cnt}`)
+check('no duplicate rows in table', cnt === 4, `rows=${cnt}`)
 const nullCoord = (await db.query<{ latitude: number | null }>(`SELECT latitude FROM air_observations WHERE station_id = $1`, [stationIdOf('Bidhannagar, Kolkata - WBPCB')])).rows[0]?.latitude
 check('unverified coordinates stored as NULL', nullCoord === null)
 
 // --- history windows (insert ages relative to now; observations are hourly with a gap)
 const sid = 'cpcb-window-test'
 const now = Date.now()
-const mk = (hoursAgo: number, pollutant: 'PM2.5' | 'PM10', value: number): Observation => ({ stationId: sid, stationName: 'Ballygunge, Kolkata - WBPCB', city: 'Kolkata', latitude: 22.5, longitude: 88.3, pollutant, value, minValue: null, maxValue: null, unit: 'µg/m³', source: 's', observedAt: new Date(now - hoursAgo * 3600_000).toISOString() })
+const mk = (hoursAgo: number, pollutant: 'PM2.5' | 'PM10', value: number): Observation => ({ stationId: sid, stationName: 'Ballygunge, Kolkata - WBPCB', city: 'Kolkata', latitude: 22.5, longitude: 88.3, pollutant, value, minValue: null, maxValue: null, unit: 'µg/m³', source: 's', averagingBasis: 'feed-rolling-window', observedAt: new Date(now - hoursAgo * 3600_000).toISOString() })
 await insertObservations(db, [mk(2, 'PM2.5', 50), mk(2, 'PM10', 90), mk(5, 'PM2.5', 55), mk(11, 'PM2.5', 60), mk(20, 'PM2.5', 65), mk(40, 'PM2.5', 70), mk(60, 'PM2.5', 75)])
 const h = async (hours: string) => (await airHistory(env, new URLSearchParams({ station: sid, hours }))).body as { count: number; readings: { ts: string; pm25: number | null; pm10: number | null }[]; forecast: { available: boolean }; naqi: { available: boolean } }
 const [h12, h24, h48] = [await h('12'), await h('24'), await h('48')]

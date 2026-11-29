@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
-import { getAirLatest, SOURCE } from './air.js'
+import { AQI_METHOD, getAirLatest, SOURCE } from './air.js'
 import { getDb } from './db.js'
 import { countHours, getHistory, latestStations } from './store.js'
 import { runIngest } from './ingest.js'
@@ -22,7 +22,7 @@ export async function airLatest(env: Env, fetchImpl?: typeof fetch): Promise<Out
     const db = await getDb(env)
     const stations = db ? await latestStations(db) : []
     if (stations.length > 0) {
-      const body = { ok: true, source: `${SOURCE} — stored copy`, fetchedAt: new Date().toISOString(), stations, aqi: null, fromStore: true, feedError: out.error }
+      const body = { ok: true, source: `${SOURCE} — stored copy`, fetchedAt: new Date().toISOString(), stations, aqiMethod: AQI_METHOD, fromStore: true, feedError: out.error }
       return { status: 200, body, headers: { 'cache-control': 'public, s-maxage=60' } }
     }
   } catch {
@@ -52,7 +52,7 @@ export async function airHistory(env: Env, query: URLSearchParams): Promise<Out>
     const observedHours = await countHours(db, station)
     return {
       status: 200,
-      body: { ok: true, stationId: station, windowHours: hours, timezone: 'Asia/Kolkata', source: SOURCE, unit: 'µg/m³', count: readings.length, readings, naqi: NAQI_UNAVAILABLE, forecast: forecastReadiness(observedHours) },
+      body: { ok: true, stationId: station, windowHours: hours, timezone: 'Asia/Kolkata', source: SOURCE, unit: 'unverified', count: readings.length, readings, naqi: NAQI_UNAVAILABLE, forecast: forecastReadiness(observedHours) },
       headers: { 'cache-control': 'public, s-maxage=120, stale-while-revalidate=300' },
     }
   } catch {

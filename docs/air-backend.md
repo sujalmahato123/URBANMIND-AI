@@ -26,6 +26,8 @@ Table `air_observations`: `id, station_id, station_name, city, latitude, longitu
 
 Station ids are `cpcb-<slug of CPCB station name>`, e.g. `cpcb-ballygunge-kolkata-wbpcb`. Stations are discovered from the feed on every request; coordinates outside the Kolkata region are stored as NULL.
 
+> Averaging, pollutants, the AQI calculation and the live-feed diagnosis are documented in [aqi.md](aqi.md). Note: feed values are rolling-window aggregates updated hourly, not instantaneous hourly means.
+
 ## Scheduling
 The feed updates hourly. **data.gov.in refuses connections from cloud servers**: `ECONNREFUSED` was observed from both Vercel and GitHub Actions runners, while it works from a home connection. So hourly ingestion runs on the developer's Mac via launchd (`~/Library/LaunchAgents/com.urbanmind.ingest.plist`, every 3600 s, runs `npm run ingest`, logs to `~/Library/Logs/urbanmind-ingest.log`). It only runs while the Mac is on and online; hours missed while it sleeps simply stay as gaps in the charts.
 

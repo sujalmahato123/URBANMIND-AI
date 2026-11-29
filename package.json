@@ -12,7 +12,10 @@
     "test:air": "tsx --env-file=.env.local scripts/test-air.ts",
     "ingest": "tsx --env-file=.env.local scripts/ingest.ts",
     "test:auth": "tsx scripts/test-auth.ts",
-    "test:chat": "tsx --env-file=.env.local scripts/test-chat.ts"
+    "test:chat": "tsx --env-file=.env.local scripts/test-chat.ts",
+    "test:aqi": "tsx --env-file=.env.local scripts/test-aqi.ts",
+    "test:diag": "tsx scripts/test-diag.ts",
+    "typecheck:all": "tsc -p tsconfig.all.json"
   },
   "dependencies": {
     "@react-three/drei": "^9.117.0",

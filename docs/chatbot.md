@@ -14,10 +14,10 @@ The assistant answers data questions from the backend, never from memory. There 
 | Air | CPCB feed via `/api/air` code path, stored copy if the feed is unreachable; history from Neon (`air_observations`) | verified |
 | Traffic, Noise, Green | only the console's illustrative model (same `demoProvider` as the dashboard) | `verified:false`, always labelled simulated, with the integration that is needed |
 
-Overall AQI is never derived from PM values. Other pollutants are not reported until their units are verified.
+Overall AQI is currently **withheld**: the feed does not document whether its values are concentrations or sub-indices, their unit, or their averaging period (see `docs/aqi.md`). Replies say so, show the pollutant values as "feed value, unit unverified", and never rank by AQI or call anything an official AQI.
 
 ## Safeguards
 Numbers come from results only (tests check this); no silent location substitution (a nearby station is offered, not used); forecasts are refused; external text (station names) is whitelisted and implausible values dropped; chat database access is `SELECT`-only with fixed parameterised queries (`readOnly()`); input ≤ 500 chars; 20 requests/min/IP per instance (also add a Vercel WAF rate-limit rule because serverless instances do not share memory); 60 s cache on the CPCB read; 25 s overall timeout.
 
 ## Tests
-`npm run test:chat`: fixture cases (clearly TEST data) for accuracy, dashboard consistency, history windows, missing/stale/partial/failed data, unsupported places, cross-module questions, fabrication and injection attempts, read-only DB, endpoint validation and rate limiting; plus a section that talks to the real CPCB feed and Neon (read-only) when the keys are in `.env.local`.
+`npm run test:chat` (and `npm run test:aqi` for the AQI engine and the real feed): fixture cases (clearly TEST data) for accuracy, dashboard consistency, history windows, missing/stale/partial/failed data, unsupported places, cross-module questions, fabrication and injection attempts, read-only DB, endpoint validation and rate limiting; plus a section that talks to the real CPCB feed and Neon (read-only) when the keys are in `.env.local`.

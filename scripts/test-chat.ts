@@ -50,7 +50,7 @@ const dir = mkdtempSync(join(tmpdir(), 'urbanmind-chat-'))
 const env = { PGLITE_DIR: dir, DATA_GOV_IN_API_KEY: 'test-key', CRON_SECRET: 'x' }
 const db = (await getDb(env))!
 await migrate(db)
-const ob = (station: string, pollutant: 'PM2.5' | 'PM10', value: number, hoursAgo: number): Observation => ({ stationId: `cpcb-${station}-kolkata-wbpcb`, stationName: `${station[0].toUpperCase()}${station.slice(1)}, Kolkata - WBPCB`, city: 'Kolkata', latitude: 22.5, longitude: 88.3, pollutant, value, minValue: null, maxValue: null, unit: 'µg/m³', source: 'TEST fixture', observedAt: new Date(NOW - hoursAgo * 3600_000 - 3600_000).toISOString() })
+const ob = (station: string, pollutant: 'PM2.5' | 'PM10', value: number, hoursAgo: number): Observation => ({ stationId: `cpcb-${station}-kolkata-wbpcb`, stationName: `${station[0].toUpperCase()}${station.slice(1)}, Kolkata - WBPCB`, city: 'Kolkata', latitude: 22.5, longitude: 88.3, pollutant, value, minValue: null, maxValue: null, unit: 'µg/m³', source: 'TEST fixture', averagingBasis: 'feed-rolling-window', observedAt: new Date(NOW - hoursAgo * 3600_000 - 3600_000).toISOString() })
 // 10 hourly TEST points for Ballygunge (values 50..95), 1 for Victoria
 const series = [90, 95, 88, 80, 75, 70, 64, 60, 55, 50]
 await insertObservations(db, [...series.flatMap((v, i) => [ob('ballygunge', 'PM2.5', v, series.length - 1 - i), ob('ballygunge', 'PM10', v + 20, series.length - 1 - i)]), ob('victoria', 'PM2.5', 110, 1), ob('victoria', 'PM10', 90, 1)])
@@ -84,7 +84,7 @@ console.log('--- A. controlled fixtures (TEST data) ---')
   const q = 'What is the latest air quality in Ballygunge?'
   const o = await ask(q)
   const t = o.reply!.text
-  check('air latest: PM2.5 and PM10 equal the backend values', t.includes('PM₂.₅: 82 µg/m³') && t.includes('PM₁₀: 103 µg/m³'))
+  check('air latest: PM2.5 and PM10 equal the backend values', t.includes('PM₂.₅: 82 feed value, unit unverified') && t.includes('PM₁₀: 103 feed value, unit unverified'))
   check('air latest: source and IST timestamp present', /Source: CPCB via data\.gov\.in/.test(t) && t.includes('Observed: 29 Nov 2026, 15:00 IST') && t.includes('Retrieved: 29 Nov 2026, 16:00 IST'))
   check('air latest: overall AQI stated unavailable, not derived from PM', /Overall AQI: unavailable/.test(t) && !/AQI \d/.test(t))
   check('air latest: marked fresh with age', /Freshness: fresh/.test(t))
@@ -144,11 +144,36 @@ console.log('--- A. controlled fixtures (TEST data) ---')
   const o = await ask('How is the air quality in Kolkata?')
   check('no location: lists every verified station, no single guess', (o.reply!.text.match(/^- /gm) ?? []).length === 6)
 }
+console.log('--- A. overall AQI is withheld: the feed semantics are unverified ---')
+{
+  const gases = Object.keys(FEED).flatMap((st) => ['NO2', 'SO2', 'NH3'].map((p, i) => ({ city: 'Kolkata', station: st, last_update: '29-11-2026 15:00:00', latitude: COORD[st.split(',')[0]][0], longitude: COORD[st.split(',')[0]][1], pollutant_id: p, min_value: '1', max_value: '90', avg_value: String([50, 10, 20][i]) })))
+  const fullFeed = feed(records('29-11-2026 15:00:00', gases))
+  const q = 'What is the AQI in Ballygunge?'
+  const o = await ask(q, { fetchImpl: fullFeed })
+  const t = o.reply!.text
+  check('AQI reply: states AQI is unavailable and why (no value, no category)', /Overall AQI: unavailable/.test(t) && /does not document/.test(t) && !/Overall AQI: \d/.test(t) && !/\b(Moderate|Satisfactory|Poor)\b/.test(t.split('\n').filter((l) => /AQI/.test(l)).join(' ')), t.split('\n').find((l) => /Overall AQI/.test(l)))
+  check('AQI reply: pollutant values are source observations with unit unverified, never µg/m³', /NO2: 50 feed value, unit unverified/.test(t) && !/µg\/m³/.test(t))
+  check('AQI reply: never claims an official or calculated AQI', !/Calculated by UrbanMind/.test(t) && !/officially published CPCB AQI/.test(t))
+  grounded('AQI reply', t, o.results!, q)
+  const dash = (await airLatest(env, fullFeed)).body as { stations: { name: string; aqi: { aqi: number | null; withheld?: string } }[] }
+  const ds = dash.stations.find((x) => x.name === 'Ballygunge')!.aqi
+  const rd = o.results![0].readings
+  check('consistency: chatbot and dashboard /api/air both report AQI unavailable', ds.aqi === null && !!ds.withheld && rd.find((x) => x.metric === 'Overall AQI')!.value === null)
+  const top = await ask('Which station has the highest AQI?', { fetchImpl: fullFeed })
+  check('AQI ranking: refuses to rank, explains, offers raw feed values', /No AQI is available/.test(top.reply!.text) && !/Victoria at \d+/.test(top.reply!.text))
+  const all = await ask('How is the air quality in Kolkata?', { fetchImpl: fullFeed })
+  check('station summary: raw feed values, no AQI numbers', /- Ballygunge: PM₂\.₅ 82/.test(all.reply!.text) && !/AQI \d/.test(all.reply!.text) && /unit unverified/.test(all.reply!.text))
+  const pmOnly = await ask('AQI in Jadavpur')
+  check('PM-only data: AQI unavailable', /Overall AQI: unavailable/.test(pmOnly.reply!.text))
+  const cut = records('29-11-2026 15:00:00', gases.filter((g) => !g.station.startsWith('Bidhannagar')))
+  const partialSt = await ask('AQI in Bidhannagar', { fetchImpl: feed(cut) })
+  check('a station without enough pollutants never gets an AQI', /Overall AQI: unavailable/.test(partialSt.reply!.text))
+}
 console.log('--- A. stale, partial, failures ---')
 {
   const stale = await ask('latest air quality in Ballygunge', { now: () => NOW + 10 * 3600_000 })
   check('stale data: flagged, not described as current', /STALE/.test(stale.reply!.text) && /not a current reading/.test(stale.reply!.text))
-  const partial = await ask('air quality in Ballygunge', { fetchImpl: feed(records().filter((r) => !(r.station.startsWith('Ballygunge') && r.pollutant_id === 'PM10'))) })
+  const partial = await ask('air quality in Ballygunge', { fetchImpl: feed((records() as { station: string; pollutant_id: string }[]).filter((r) => !(r.station.startsWith('Ballygunge') && r.pollutant_id === 'PM10'))) })
   check('partial data: missing pollutant shown as unavailable', /PM₂\.₅: 82/.test(partial.reply!.text) && /PM₁₀: unavailable/.test(partial.reply!.text))
   const fromStore = await ask('air quality in Victoria', { fetchImpl: dead })
   check('feed down + stored data: uses stored copy and says so', /stored observation|stored copy/.test(fromStore.reply!.text) && /PM₂\.₅: 110/.test(fromStore.reply!.text))
@@ -248,7 +273,7 @@ if (realKey && process.env.DATABASE_URL) {
   check('REAL: Neon history query works (read-only)', hist.results![0].ok && (hist.results![0].extra as { points: number }).points > 0, `points=${(hist.results![0].extra as { points: number }).points}`)
   const rank = await runChat('which station has the highest PM2.5', { env: realEnv })
   const maxLive = Math.max(...live.stations.map((s) => s.pm25 ?? -1))
-  check('REAL: highest PM2.5 station matches the feed', new RegExp(`at ${maxLive} µg/m³`).test(rank.reply!.text))
+  check('REAL: highest PM2.5 station matches the feed', new RegExp(`at ${maxLive} \\(feed value, unit unverified\\)`).test(rank.reply!.text))
   const t2 = await runChat('what is the traffic in Sector V', { env: realEnv })
   check('REAL: traffic is reported as not connected (no live provider)', t2.results![0].verified === false && /not connected/.test(t2.reply!.text))
 } else console.log('SKIP  real backend checks (need the key and DATABASE_URL in .env.local)')

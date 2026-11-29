@@ -61,6 +61,18 @@ const pmStatus = (pol: Pol, v: number | null): Status | 'missing' =>
   v === null ? 'missing' : pol === 'pm25' ? (v > 90 ? 'critical' : v > 60 ? 'watch' : 'optimal') : v > 250 ? 'critical' : v > 100 ? 'watch' : 'optimal'
 const fmt = (v: number | null) => (v === null ? '—' : String(v))
 
+const LEFT_OUT = new Set(['PM2.5', 'PM10'])
+/** One line under the map: calculated AQI with its method, the other pollutants, observation time and source. */
+function liveFooter(st: LiveStation, data: AirLatestOk | null): string {
+  const a = st.aqi
+  const others = (Object.entries(st.pollutants) as [string, { value: number; unit: string }][])
+    .filter(([k]) => !LEFT_OUT.has(k))
+    .map(([k, v]) => `${k} ${v.value}${v.unit === 'unverified' ? ' (unit unverified)' : ` ${v.unit}`}`)
+    .join(', ')
+  const aqi = a.aqi !== null ? `AQI ${a.aqi} (${a.category}), dominant pollutant ${a.dominantPollutant}, calculated with the CPCB methodology, not an officially published value` : 'Official AQI: not published in this feed · calculated AQI: withheld because the feed does not document whether its values are concentrations or sub-indices, their unit, or their averaging period'
+  return `${st.rawName} · PM₂.₅ ${st.pm25 ?? '—'} · PM₁₀ ${st.pm10 ?? '—'} (source observations as published, unit unverified)${others ? ` · ${others}` : ''} · observed ${st.ts ? fmtIST(st.ts) : 'time unavailable'} · ${aqi}. Source: ${data?.source}.${data?.fromStore ? ' The live feed is unreachable right now: this is the latest stored copy, not a live reading.' : ''}${st.ts && Date.now() - Date.parse(st.ts) > 3 * 3600_000 ? ' STALE: the latest observation is more than 3 hours old.' : ''}`
+}
+
 export default function Air() {
   const { zone, setZoneId } = useCity()
   const [hours, setHours] = useState('24')
@@ -111,7 +123,7 @@ export default function Air() {
               const isLive = liveSt !== null
               const name = liveSt ? liveSt.name : simSt.name
               // Live station: PM readings, timestamp and source are real. Overall AQI is not derived (see server/readiness.ts).
-              const latest = liveSt ? { stationId: liveSt.stationId, ts: liveSt.ts, aqi: null, category: null, pm25: liveSt.pm25, pm10: liveSt.pm10 } : simLatest
+              const latest = liveSt ? { stationId: liveSt.stationId, ts: liveSt.ts, aqi: liveSt.aqi.aqi, category: liveSt.aqi.category, pm25: liveSt.pm25, pm10: liveSt.pm10 } : simLatest
               const long = Number(hours) > 24
               const hs = histLive.data
               const liveRows = isLive && hs?.ok ? chartRows(liveReadings(hs.readings, Number(hours)), pol, long) : []
@@ -129,9 +141,9 @@ export default function Air() {
               const aqiSt = aqiStatus(latest.aqi)
               const ok = (s: typeof aqiSt) => (s === 'missing' ? 'watch' : s)
               const kpis: Kpi[] = [
-                { id: 'aqi', label: 'AQI (NAQI)', value: latest.aqi === null ? (isLive ? 'Unavailable' : 'No reading') : String(latest.aqi), unit: latest.category ?? undefined, status: ok(aqiSt) },
-                { id: 'pm25', label: 'PM₂.₅', value: latest.pm25 === null ? '—' : String(latest.pm25), unit: 'µg/m³', status: ok(pmStatus('pm25', latest.pm25)) },
-                { id: 'pm10', label: 'PM₁₀', value: latest.pm10 === null ? '—' : String(latest.pm10), unit: 'µg/m³', status: ok(pmStatus('pm10', latest.pm10)) },
+                { id: 'aqi', label: 'AQI (NAQI)', value: latest.aqi === null ? (isLive ? 'Unavailable' : 'No reading') : String(latest.aqi), unit: latest.category ?? (isLive ? 'Withheld: feed semantics unverified' : undefined), status: ok(aqiSt) },
+                { id: 'pm25', label: 'PM₂.₅', value: latest.pm25 === null ? '—' : String(latest.pm25), unit: isLive ? 'feed value · unit unverified' : 'µg/m³', status: isLive ? 'watch' : ok(pmStatus('pm25', latest.pm25)) },
+                { id: 'pm10', label: 'PM₁₀', value: latest.pm10 === null ? '—' : String(latest.pm10), unit: isLive ? 'feed value · unit unverified' : 'µg/m³', status: isLive ? 'watch' : ok(pmStatus('pm10', latest.pm10)) },
                 { id: 'ts', label: 'Latest reading', value: latest.ts ? fmtIST(latest.ts).replace(' IST', '') : 'None', unit: latest.ts ? 'IST' : undefined, status: latest.ts ? 'optimal' : 'watch' },
               ]
               const hiddenSim = (areaId: string) => !!ZONE_LIVE[areaId] && liveStations.some((l) => l.stationId === ZONE_LIVE[areaId])
@@ -144,7 +156,7 @@ export default function Air() {
                     <Panel
                       className="xl:col-span-2"
                       index={`HOURLY · ${name.toUpperCase()}`}
-                      title={<>{LABEL[pol]} <Unit>(µg/m³)</Unit></>}
+                      title={<>{LABEL[pol]} <Unit>{isLive ? '(feed value, unit unverified)' : '(µg/m³)'}</Unit></>}
                       right={
                         <div className="flex flex-wrap items-center gap-2 justify-end">
                           <Segmented label="Pollutant" value={pol} onChange={setPol} options={(Object.keys(LABEL) as Pol[]).map((k) => ({ value: k, label: LABEL[k] }))} />
@@ -161,8 +173,8 @@ export default function Air() {
                               <CartesianGrid stroke={CHART.grid} vertical={false} />
                               <XAxis dataKey="t" stroke={CHART.muted} tick={{ fontSize: 11 }} minTickGap={36} />
                               <YAxis stroke={CHART.muted} tick={{ fontSize: 11 }} unit="" domain={[0, (max: number) => Math.ceil(Math.max(max, showLimit ? LIMIT[pol] : 0) * 1.1)]} />
-                              <Tooltip {...chartTooltipStyle} formatter={(v: number) => [`${v} µg/m³`, '']} labelFormatter={(_, p) => `${p?.[0]?.payload?.full ?? ''}${p?.[0]?.payload?.isForecast ? ' · forecast' : ''}`} />
-                              {showLimit && <ReferenceLine y={LIMIT[pol]} stroke={STATUS_COLOR.critical} strokeDasharray="4 4" label={{ value: `24h ref. limit ${LIMIT[pol]}`, fill: STATUS_COLOR.critical, fontSize: 10, position: 'insideTopRight' }} />}
+                              <Tooltip {...chartTooltipStyle} formatter={(v: number) => [isLive ? `${v} (feed value)` : `${v} µg/m³`, '']} labelFormatter={(_, p) => `${p?.[0]?.payload?.full ?? ''}${p?.[0]?.payload?.isForecast ? ' · forecast' : ''}`} />
+                              {showLimit && !isLive && <ReferenceLine y={LIMIT[pol]} stroke={STATUS_COLOR.critical} strokeDasharray="4 4" label={{ value: `24h ref. limit ${LIMIT[pol]}`, fill: STATUS_COLOR.critical, fontSize: 10, position: 'insideTopRight' }} />}
                               <Line key={`o-${pol}-${hours}-${isLive}`} name="Observed" type="monotone" dataKey="observed" stroke={CHART.cyan} strokeWidth={2} dot={isLive ? { r: 2 } : false} connectNulls={false} animationDuration={500} />
                               {!isLive && <Line key={`f-${pol}-${hours}`} name="Forecast" type="monotone" dataKey="forecast" stroke={CHART.cyan} strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} animationDuration={500} />}
                             </LineChart>
@@ -171,7 +183,7 @@ export default function Air() {
                       )}
                       <SeriesKey
                         forecast={!isLive}
-                        observedLabel={isLive ? 'Observed (CPCB, stored)' : 'Observed'}
+                        observedLabel={isLive ? 'Source observations (CPCB feed, stored)' : 'Observed'}
                         extra={
                           <span>
                             Hourly · gaps = missing readings · IST
@@ -186,7 +198,7 @@ export default function Air() {
                         selectedId={liveSt ? liveSt.stationId : simSt.id}
                         onSelect={(id) => selectStation(id, sd.stations.find((s) => s.id === id)?.areaId)}
                         items={[
-                          ...liveStations.map((s) => ({ id: s.stationId, name: `${s.name} (CPCB)`, sub: 'Live · CPCB', value: `PM₂.₅ ${fmt(s.pm25)}`, status: pmStatus('pm25', s.pm25) })),
+                          ...liveStations.map((s) => ({ id: s.stationId, name: `${s.name} (CPCB)`, sub: liveData?.fromStore ? 'Stored · CPCB' : 'Live · CPCB', value: s.aqi.aqi !== null ? `AQI ${s.aqi.aqi}` : `PM₂.₅ ${fmt(s.pm25)} (feed)`, status: s.aqi.aqi !== null ? aqiStatus(s.aqi.aqi) : 'watch' })),
                           ...simItems.map((s) => ({ id: s.id, name: s.name, sub: s.latestAqi === null ? 'No current reading' : undefined, value: s.latestAqi === null ? '—' : `AQI ${s.latestAqi}`, status: s.status })),
                         ]}
                       />
@@ -198,7 +210,7 @@ export default function Air() {
                       zoom={12}
                       points={[
                         ...liveStations.flatMap((s) =>
-                          s.lat === null || s.lng === null ? [] : [{ id: s.stationId, label: `${s.name} (CPCB) · PM₂.₅ ${fmt(s.pm25)} µg/m³`, lat: s.lat, lng: s.lng, value: null, status: 'missing' as const }],
+                          s.lat === null || s.lng === null ? [] : [{ id: s.stationId, label: `${s.name} (CPCB) · PM₂.₅ feed value ${fmt(s.pm25)}`, lat: s.lat, lng: s.lng, value: s.aqi.aqi, status: aqiStatus(s.aqi.aqi) }],
                         ),
                         ...simItems.map((s) => ({ id: s.id, label: s.name, lat: s.lat, lng: s.lng, value: s.latestAqi, status: s.status })),
                       ]}
@@ -210,7 +222,7 @@ export default function Air() {
                     />
                     <p className="font-label-code text-label-code text-on-surface-variant mt-3">
                       {liveSt
-                        ? `${liveSt.rawName} · PM₂.₅ ${fmt(liveSt.pm25)} µg/m³ · PM₁₀ ${fmt(liveSt.pm10)} µg/m³ (hourly average) · observed ${liveSt.ts ? fmtIST(liveSt.ts) : 'time unavailable'} · overall AQI unavailable. Source: ${liveData?.source}.${liveData?.fromStore ? ' Live feed unreachable right now; showing the latest stored reading.' : ''}`
+                        ? liveFooter(liveSt, liveData)
                         : `${simSt.name} · ${latest.aqi === null ? 'no current reading' : `AQI ${latest.aqi} (${latest.category}) · PM₂.₅ ${latest.pm25} µg/m³ · PM₁₀ ${latest.pm10} µg/m³ · ${fmtIST(latest.ts as string)}`}.`}
                     </p>
                   </Panel>

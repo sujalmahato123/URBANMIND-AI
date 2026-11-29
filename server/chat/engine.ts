@@ -19,7 +19,7 @@ import {
   resolveAirLocation,
   type Ctx,
 } from './tools.js'
-import type { ChatModule, ChatOutcome, ChatReply, ToolResult } from './types.js'
+import type { ChatModule, ChatOutcome, ChatReply, Freshness, ToolResult } from './types.js'
 
 const IST = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 export const fmtTs = (iso: string | null) => (iso ? `${IST.format(new Date(iso))} IST` : 'unknown time')
@@ -65,7 +65,13 @@ function footer(r: ToolResult, now: number): string {
 
 function renderAir(r: ToolResult, now: number): string {
   const lines = [`${r.location.resolved}: latest verified CPCB readings`]
-  for (const x of r.readings) lines.push(x.metric === 'Overall AQI' ? 'Overall AQI: unavailable. The CPCB feed does not publish it, and PM concentrations are not an AQI.' : `${x.metric.replace('PM2.5', 'PM₂.₅').replace('PM10', 'PM₁₀')}: ${val(x.value, x.unit)}`)
+  for (const x of r.readings) {
+    if (x.metric === 'Dominant pollutant') continue
+    if (x.metric === 'Overall AQI') {
+      const dom = r.readings.find((y) => y.metric === 'Dominant pollutant')?.value
+      lines.push(x.value === null ? `Overall AQI: unavailable. ${r.notes[0]}` : `Overall AQI: ${x.value} (${x.unit}), dominant pollutant ${dom}. Calculated by UrbanMind with the CPCB methodology from the feed's rolling averages; not an officially published CPCB AQI.`)
+    } else lines.push(`${x.metric.replace('PM2.5', 'PM₂.₅').replace('PM10', 'PM₁₀')}: ${val(x.value, x.unit)}`)
+  }
   lines.push(`Station: ${r.station}`)
   if (r.freshness === 'stale') lines.unshift('Note: this is not a current reading.')
   for (const n of r.notes.slice(1)) lines.push(n)
@@ -103,7 +109,7 @@ function renderHistory(r: ToolResult, hours: number, now: number): string {
     return lines.join('\n')
   }
   const lines = [`${r.location.resolved}: stored CPCB observations, last ${hours} h`]
-  lines.push(`Readings stored in this window: ${ex.points} (hourly averages).`)
+  lines.push(`Readings stored in this window: ${ex.points} (feed values as published, updated hourly).`)
   for (const x of r.readings) lines.push(`${x.metric.replace('PM2.5', 'PM₂.₅').replace('PM10', 'PM₁₀')}: ${x.value} ${x.unit}`)
   lines.push(ex.trendPm25 === 'insufficient' ? 'Trend: not enough readings to describe one yet.' : `Trend: PM₂.₅ ${ex.trendPm25}, PM₁₀ ${ex.trendPm10} (first half of the window compared with the second half).`)
   if ((ex.points ?? 0) < hours * 0.75) lines.push(`History is incomplete: ${ex.points} of about ${hours} hourly readings exist. Collection started recently and only stored readings are used; nothing is filled in.`)
@@ -113,6 +119,20 @@ function renderHistory(r: ToolResult, hours: number, now: number): string {
 }
 
 const stationNames = (xs: LiveStation[]) => xs.map((s) => s.name).join(', ')
+
+/** Observation range, retrieval time, source and freshness lines shared by the multi-station replies. */
+function obsLines(ts: string[], a: { retrievedAt: string; fromStore: boolean }, fresh: Freshness, now: number): string[] {
+  void now
+  return [
+    `Observed: ${fmtTs(ts[0] ?? null)}${ts.length > 1 && ts[0] !== ts[ts.length - 1] ? ` to ${fmtTs(ts[ts.length - 1])}` : ''} (feed values, updated hourly) · Retrieved: ${fmtTs(a.retrievedAt)}`,
+    `Source: ${a.fromStore ? 'CPCB via data.gov.in, stored copy (the live feed is unreachable; not a live reading)' : 'CPCB via data.gov.in'}`,
+    fresh === 'stale' ? 'Freshness: STALE. These are not current readings.' : fresh === 'delayed' ? 'Freshness: delayed.' : 'Freshness: latest available update.',
+  ]
+}
+const aqiFooter = (rs: ToolResult[]) =>
+  rs.some((r) => r.readings.some((x) => x.metric === 'Overall AQI' && x.value !== null))
+    ? 'AQI is calculated by UrbanMind with the CPCB methodology; it is not an officially published CPCB AQI.'
+    : 'Overall AQI: unavailable. It is withheld because the feed does not document whether its values are concentrations or sub-indices, their unit, or their averaging period. The figures above are source observations as published (unit unverified), not an AQI.'
 
 /* -------------------------------- engine -------------------------------- */
 export async function runChat(message: string, c: Ctx): Promise<ChatOutcome> {
@@ -156,7 +176,7 @@ export async function runChat(message: string, c: Ctx): Promise<ChatOutcome> {
     const lines = ['General recommendations for sustainable urban planning (these are general guidance, not measurements):', '- Expand and protect tree canopy and wetland buffers near busy corridors.', '- Prioritise public transport, walking and cycling to ease road congestion.', '- Use sound-limit zoning around hospitals and schools.', '- Keep monitoring networks (air, noise, traffic, vegetation) running so decisions rest on measured data.']
     if (a.ok && a.stations.length) {
       const top = [...a.stations].filter((s) => s.pm25 !== null).sort((x, y) => (y.pm25 as number) - (x.pm25 as number))[0]
-      if (top) lines.push('', `Evidence available now: among the ${a.stations.length} verified CPCB stations, the highest latest PM₂.₅ is ${top.name} at ${top.pm25} µg/m³ (observed ${fmtTs(top.pm25Ts)}, source: CPCB via data.gov.in).`)
+      if (top) lines.push('', `Evidence available now: among the ${a.stations.length} verified CPCB stations, the highest latest PM₂.₅ is ${top.name} at ${top.pm25} (feed value, unit unverified; observed ${fmtTs(top.pm25Ts)}, source: CPCB via data.gov.in).`)
     }
     lines.push('', 'Live traffic, noise and vegetation measurements are not connected, so I cannot link causes between traffic, noise, air pollution and green cover.')
     return done({ text: lines.join('\n'), links: [{ label: 'Open console', to: '/dashboard' }] })
@@ -227,16 +247,20 @@ export async function runChat(message: string, c: Ctx): Promise<ChatOutcome> {
     }
 
     if (RANK.test(lq) && res.kind !== 'station') {
-      const key = pm10 && !pm25 ? 'pm10' : 'pm25'
-      const ranked = [...stations].filter((s) => s[key] !== null).sort((x, y) => ((y[key] as number) - (x[key] as number)) * (/lowest|cleanest|best|least/.test(lq) ? -1 : 1))
+      const byAqi = /\baqi\b|air quality index/i.test(lq)
+      const key = byAqi ? 'aqi' : pm10 && !pm25 ? 'pm10' : 'pm25'
+      const metricOf = (s: LiveStation): number | null => (key === 'aqi' ? s.aqi.aqi : key === 'pm10' ? s.pm10 : s.pm25)
+      const low = /lowest|cleanest|best|least/.test(lq)
+      const ranked = [...stations].filter((s) => metricOf(s) !== null).sort((x, y) => ((metricOf(y) as number) - (metricOf(x) as number)) * (low ? -1 : 1))
       track(await getAirQuality(c, null))
-      if (!ranked.length) return done({ text: 'No station has a usable reading right now.' })
-      const label = key === 'pm25' ? 'PM₂.₅' : 'PM₁₀'
-      const ts = ranked.map((s) => (key === 'pm25' ? s.pm25Ts : s.pm10Ts)).filter(Boolean).sort() as string[]
-      const lines = [`${/lowest|cleanest|best|least/.test(lq) ? 'Lowest' : 'Highest'} latest ${label} among ${stations.length} verified CPCB stations: ${ranked[0].name} at ${ranked[0][key]} µg/m³.`, 'All stations (µg/m³):']
-      for (const s of ranked) lines.push(`- ${s.name}: ${s[key]}`)
+      if (!ranked.length) return done({ text: byAqi ? 'No AQI is available for any station: it is withheld because the CPCB/data.gov.in feed does not document whether its values are concentrations or sub-indices, their unit, or their averaging period. I can rank the raw PM2.5 or PM10 feed values instead (unit unverified).' : 'No station has a usable reading right now.' })
+      const label = key === 'aqi' ? 'AQI' : key === 'pm25' ? 'PM₂.₅' : 'PM₁₀'
+      const unit = key === 'aqi' ? '' : ' (feed value, unit unverified)'
+      const ts = ranked.map((s) => (key === 'pm10' ? s.pm10Ts : s.pm25Ts)).filter(Boolean).sort() as string[]
+      const lines = [`${low ? 'Lowest' : 'Highest'} latest ${label} among ${ranked.length} verified CPCB stations: ${ranked[0].name} at ${metricOf(ranked[0])}${unit}.`, `All stations${key === 'aqi' ? ' (calculated AQI)' : ' (feed values, unit unverified)'}:`]
+      for (const s of ranked) lines.push(`- ${s.name}: ${metricOf(s)}${key === 'aqi' ? ` (${s.aqi.category}, dominant ${s.aqi.dominantPollutant})` : ''}`)
       const fresh = freshnessOf(ts[ts.length - 1] ?? null, now)
-      lines.push(`Observed: ${fmtTs(ts[0] ?? null)}${ts.length > 1 && ts[0] !== ts[ts.length - 1] ? ` to ${fmtTs(ts[ts.length - 1])}` : ''} (hourly averages) · Retrieved: ${fmtTs(a.retrievedAt)}`, `Source: ${a.fromStore ? 'CPCB via data.gov.in, stored copy' : 'CPCB via data.gov.in'}`, fresh === 'stale' ? 'Freshness: STALE. These are not current readings.' : 'Freshness: latest available hourly readings.', 'Overall AQI is unavailable; PM concentrations are not an AQI.')
+      lines.push(...obsLines(ts, a, fresh, now), aqiFooter(results))
       return done({ text: lines.join('\n'), links: [link('air')] })
     }
 
@@ -254,11 +278,13 @@ export async function runChat(message: string, c: Ctx): Promise<ChatOutcome> {
     /* no location: show every verified station */
     const all = track(await getAirQuality(c, null))
     if (!all.length) return done({ text: 'The CPCB feed returned no usable station readings right now.' })
-    const lines = [`Latest verified CPCB readings for ${all.length} Kolkata stations (µg/m³):`]
-    for (const r of all) lines.push(`- ${r.location.resolved}: PM₂.₅ ${val(r.readings[0].value, '')}, PM₁₀ ${val(r.readings[1].value, '')}`)
+    const lines = [`Latest verified CPCB readings for ${all.length} Kolkata stations (feed values, unit unverified):`]
+    for (const r of all) {
+      const aq = r.readings.find((y) => y.metric === 'Overall AQI')
+      lines.push(`- ${r.location.resolved}: ${aq?.value != null ? `AQI ${aq.value} (${aq.unit}), ` : ''}PM₂.₅ ${val(r.readings[0].value, '')}, PM₁₀ ${val(r.readings[1].value, '')}`)
+    }
     const ts = all.map((r) => r.observedAt).filter(Boolean).sort() as string[]
-    const fresh = freshnessOf(ts[ts.length - 1] ?? null, now)
-    lines.push(`Observed: ${fmtTs(ts[0] ?? null)}${ts.length > 1 && ts[0] !== ts[ts.length - 1] ? ` to ${fmtTs(ts[ts.length - 1])}` : ''} (hourly averages) · Retrieved: ${fmtTs(a.retrievedAt)}`, `Source: ${a.fromStore ? 'CPCB via data.gov.in, stored copy' : 'CPCB via data.gov.in'}`, fresh === 'stale' ? 'Freshness: STALE. These are not current readings.' : 'Freshness: latest available hourly readings.', 'Overall AQI is unavailable; PM concentrations are not an AQI.')
+    lines.push(...obsLines(ts, a, freshnessOf(ts[ts.length - 1] ?? null, now), now), aqiFooter(all))
     return done({ text: lines.join('\n'), links: [link('air')] })
   }
 

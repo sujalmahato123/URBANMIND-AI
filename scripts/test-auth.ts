@@ -16,7 +16,7 @@ const pg = await startScratchPg(54331)
 const env: Record<string, string | undefined> = { DATABASE_URL: pg.url, BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-123' }
 const db = (await getDb(env))!
 const applied = await migrate(db)
-check('migrations 001+002 apply', applied.length === 2, applied.join(','))
+check('migrations 001-003 apply', applied.length === 3, applied.join(','))
 
 const call = (path: string, init: { method?: string; body?: unknown; cookie?: string } = {}, e = env) =>
   authHandler(

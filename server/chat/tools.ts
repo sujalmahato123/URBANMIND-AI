@@ -1,10 +1,13 @@
 import { AREAS } from '../../src/data/fixtures.js'
 import { NOISE_LIMITS } from '../../src/lib/scales.js'
 import { demoProvider } from '../../src/services/demoProvider.js'
-import type { LiveStation } from '../air.js'
+import { AQI_METHOD, type LiveStation } from '../air.js'
+
+/** The feed publishes no unit, so values are never labelled µg/m³ here. */
+export const FEED_UNIT = 'feed value, unit unverified'
 import { getDb, type Db } from '../db.js'
 import { airLatest, type Env } from '../handlers.js'
-import { forecastReadiness, NAQI_UNAVAILABLE } from '../readiness.js'
+import { forecastReadiness } from '../readiness.js'
 import { countHours, getHistory } from '../store.js'
 import type { ChatModule, Freshness, ToolResult } from './types.js'
 
@@ -120,7 +123,7 @@ const airBase = (c: Ctx, tool: string): Omit<ToolResult, 'location' | 'station' 
   tool,
   ok: true,
   module: 'air',
-  source: 'CPCB via data.gov.in (hourly averages)',
+  source: 'CPCB via data.gov.in (rolling-window averages, updated hourly)',
   observedAt: null,
   retrievedAt: new Date(nowMs(c)).toISOString(),
   freshness: 'unknown',
@@ -134,23 +137,30 @@ const stationResult = (c: Ctx, a: AirLoad, s: LiveStation, query: string | null,
   const base = airBase(c, tool)
   const observedAt = s.ts
   const have = [s.pm25, s.pm10].filter((v) => v !== null).length
-  const notes = [NAQI_UNAVAILABLE.reason]
-  if (a.fromStore) notes.push('The live CPCB feed could not be reached, so this is the latest stored observation.')
+  const q = s.aqi
+  const notes = [
+    q.withheld ?? (q.aqi !== null ? AQI_METHOD : `Not enough valid pollutants to calculate the CPCB AQI (${q.missing.filter((m) => /Needs/.test(m)).join('; ') || 'insufficient valid pollutants'}).`),
+    'Pollutant values are source observations exactly as the CPCB/data.gov.in feed publishes them; the feed does not document their unit or averaging period.',
+  ]
+  if (a.fromStore) notes.push('The live CPCB feed could not be reached, so this is the latest stored observation, not a live reading.')
+  const others = (['NO2', 'SO2', 'NH3', 'O3', 'CO'] as const).flatMap((k) => (s.pollutants[k] ? [{ metric: k, value: s.pollutants[k]!.value, unit: s.pollutants[k]!.unit === 'unverified' ? FEED_UNIT : s.pollutants[k]!.unit }] : []))
   return {
     ...base,
     source: a.fromStore ? 'CPCB via data.gov.in, stored copy' : base.source,
     location: { query, resolved: s.name, matched: true },
     station: s.rawName,
     readings: [
-      { metric: 'PM2.5', value: s.pm25, unit: 'µg/m³' },
-      { metric: 'PM10', value: s.pm10, unit: 'µg/m³' },
-      { metric: 'Overall AQI', value: null, unit: '' },
+      { metric: 'PM2.5', value: s.pm25, unit: FEED_UNIT },
+      { metric: 'PM10', value: s.pm10, unit: FEED_UNIT },
+      ...others,
+      { metric: 'Overall AQI', value: q.aqi, unit: q.category ?? '' },
+      { metric: 'Dominant pollutant', value: q.dominantPollutant, unit: '' },
     ],
     observedAt,
     freshness: freshnessOf(observedAt, nowMs(c)),
     availability: have === 2 ? 'available' : have === 1 ? 'partial' : 'unavailable',
     notes,
-    extra: { lat: s.lat, lng: s.lng, pm25Ts: s.pm25Ts, pm10Ts: s.pm10Ts },
+    extra: { lat: s.lat, lng: s.lng, pm25Ts: s.pm25Ts, pm10Ts: s.pm10Ts, aqi: q, aqiOfficial: false },
   }
 }
 
@@ -361,8 +371,8 @@ export async function getHistoricalData(c: Ctx, module: ChatModule, location: st
     const s10 = stat(pm10)
     const last = hist[hist.length - 1] ?? null
     const readings = [
-      ...(s25 ? [{ metric: 'PM2.5 minimum', value: s25.min, unit: 'µg/m³' }, { metric: 'PM2.5 maximum', value: s25.max, unit: 'µg/m³' }, { metric: 'PM2.5 average', value: s25.avg, unit: 'µg/m³' }] : []),
-      ...(s10 ? [{ metric: 'PM10 minimum', value: s10.min, unit: 'µg/m³' }, { metric: 'PM10 maximum', value: s10.max, unit: 'µg/m³' }, { metric: 'PM10 average', value: s10.avg, unit: 'µg/m³' }] : []),
+      ...(s25 ? [{ metric: 'PM2.5 minimum', value: s25.min, unit: FEED_UNIT }, { metric: 'PM2.5 maximum', value: s25.max, unit: FEED_UNIT }, { metric: 'PM2.5 average', value: s25.avg, unit: FEED_UNIT }] : []),
+      ...(s10 ? [{ metric: 'PM10 minimum', value: s10.min, unit: FEED_UNIT }, { metric: 'PM10 maximum', value: s10.max, unit: FEED_UNIT }, { metric: 'PM10 average', value: s10.avg, unit: FEED_UNIT }] : []),
     ]
     const notes: string[] = []
     if (hist.length === 0) notes.push('No stored observations in this window yet; collection is in progress.')

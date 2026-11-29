@@ -88,7 +88,7 @@ Live at **https://urbanmind-ai-kdkj.vercel.app**. To deploy your own copy:
 
 UrbanMind AI is focused on Kolkata. Traffic, noise and green space are simulated demo data. **Air Quality has a real
 backend**: live CPCB PM2.5/PM10 readings for six Kolkata stations (clearly tagged "Live · CPCB"), stored in Postgres so the
-chart shows real history; the other Air stations are tagged "Simulated". Overall AQI and forecasts are shown as unavailable
+chart shows real history; the other Air stations are tagged "Simulated". Overall AQI is withheld until the feed's semantics are verified (see `docs/aqi.md`); live values are shown as source observations, unit unverified.
 rather than estimated. Login (email + Google) is available from the profile button. Timestamps are shown in Asia/Kolkata (IST).
 The simulated demo dataset's latest "observed" timestamp is 27 Nov 2026 22:00 IST; the 6 hours after it are a simulated forecast.
 
@@ -98,7 +98,7 @@ The simulated demo dataset's latest "observed" timestamp is 27 Nov 2026 22:00 IS
 - Chatbot: answers data questions from the backend via `POST /api/chat` (verified CPCB air data, stored history; other modules clearly labelled as illustrative). See [docs/chatbot.md](docs/chatbot.md).
 - Login: Better Auth on the same database, `/api/auth/*`. Email codes (verify address, forgot password) need SMTP; Google needs OAuth keys. Setup: [docs/auth.md](docs/auth.md).
 - Environment variable names: `.env.example`. Real values live only in `.env.local` (git-ignored) and Vercel.
-- Checks: `npm run test:air`, `npm run test:auth`, `npm run test:chat`, `npm run build`.
+- Checks: `npm run test:air`, `npm run test:auth`, `npm run test:chat`, `npm run test:aqi`, `npm run typecheck:all`, `npm run build`.
 - Note: data.gov.in refuses connections from cloud servers, so hourly ingestion runs from a local machine (`npm run ingest`); see the air docs.
 
 ## Routes
